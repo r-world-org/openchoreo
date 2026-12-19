@@ -4,6 +4,9 @@
 package mcp
 
 import (
+	"encoding/json"
+	"io"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -16,6 +19,8 @@ type responseWriter401Interceptor struct {
 	statusCode      int
 	headerWritten   bool
 	challengeHeader string
+	request         *http.Request
+	wroteRPCError   bool
 }
 
 // WriteHeader intercepts the status code and adds WWW-Authenticate header on 401
@@ -29,7 +34,26 @@ func (rw *responseWriter401Interceptor) WriteHeader(statusCode int) {
 
 	// Add WWW-Authenticate header if status is 401
 	if statusCode == http.StatusUnauthorized {
-		rw.ResponseWriter.Header().Set("WWW-Authenticate", rw.challengeHeader)
+		header := rw.ResponseWriter.Header()
+		header.Set("WWW-Authenticate", rw.challengeHeader)
+		if id, ok := rejectedRPCID(rw.request); ok {
+			header.Set("Content-Type", "application/json")
+			header.Del("Content-Length")
+			rw.ResponseWriter.WriteHeader(statusCode)
+			rw.wroteRPCError = true
+			_ = json.NewEncoder(rw.ResponseWriter).Encode(struct {
+				Version string          `json:"jsonrpc"`
+				ID      json.RawMessage `json:"id"`
+				Error   struct {
+					Code    int    `json:"code"`
+					Message string `json:"message"`
+				} `json:"error"`
+			}{Version: "2.0", ID: id, Error: struct {
+				Code    int    `json:"code"`
+				Message string `json:"message"`
+			}{-32000, "Unauthorized"}})
+			return
+		}
 	}
 
 	rw.ResponseWriter.WriteHeader(statusCode)
@@ -41,6 +65,9 @@ func (rw *responseWriter401Interceptor) Write(b []byte) (int, error) {
 	// This handles cases where the handler writes directly without calling WriteHeader
 	if !rw.headerWritten {
 		rw.WriteHeader(http.StatusOK)
+	}
+	if rw.wroteRPCError {
+		return len(b), nil
 	}
 	return rw.ResponseWriter.Write(b)
 }
@@ -60,6 +87,7 @@ func Auth401Interceptor(resourceMetadataURL string, scopes []string) middleware.
 				statusCode:      http.StatusOK,
 				headerWritten:   false,
 				challengeHeader: challenge,
+				request:         r,
 			}
 
 			// Call the next handler with our wrapped response writer
@@ -79,4 +107,37 @@ func buildChallengeHeader(resourceMetadataURL string, scopes []string) string {
 		b.WriteString(`"`)
 	}
 	return b.String()
+}
+
+// Only transform a denied JSON-RPC request on the MCP POST transport.
+func rejectedRPCID(r *http.Request) (json.RawMessage, bool) {
+	const maxRequest = 64 << 10
+	if r == nil || r.Method != http.MethodPost || r.URL.Path != "/mcp" || r.Body == nil {
+		return nil, false
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		return nil, false
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxRequest+1))
+	if err != nil || len(body) > maxRequest {
+		return nil, false
+	}
+	var request struct {
+		Version string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id"`
+		Method  string          `json:"method"`
+	}
+	if json.Unmarshal(body, &request) != nil || request.Version != "2.0" || request.Method == "" || len(request.ID) == 0 {
+		return nil, false
+	}
+	switch request.ID[0] {
+	case '"', '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+		return request.ID, true
+	default:
+		if string(request.ID) == "null" {
+			return request.ID, true
+		}
+		return nil, false
+	}
 }
