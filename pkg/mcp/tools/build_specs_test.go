@@ -43,14 +43,15 @@ func buildWorkflowRunSpecs() []toolTestSpec {
 			descriptionKeywords: []string{"create", "workflow", "run"},
 			descriptionMinLen:   10,
 			requiredParams:      []string{"namespace_name", "name"},
-			optionalParams:      []string{"parameters"},
+			optionalParams:      []string{"parameters", "scope"},
 			testArgs: map[string]any{
 				"namespace_name": testNamespaceName,
 				"name":           "build-workflow",
+				"scope":          "namespace",
 			},
 			expectedMethod: "CreateWorkflowRun",
 			validateCall: func(t *testing.T, args []interface{}) {
-				if args[0] != testNamespaceName || args[1] != "build-workflow" {
+				if args[0] != testNamespaceName || args[1] != "build-workflow" || args[2] != "namespace" {
 					t.Errorf("Expected (%s, build-workflow), got (%v, %v)", testNamespaceName, args[0], args[1])
 				}
 			},

@@ -559,7 +559,18 @@ func (h *MCPHandler) GetTrait(ctx context.Context, namespaceName, traitName stri
 	return traitDetail(t), nil
 }
 
-func (h *MCPHandler) CreateWorkflowRun(ctx context.Context, namespaceName, workflowName string, parameters map[string]any) (any, error) {
+func (h *MCPHandler) CreateWorkflowRun(ctx context.Context, namespaceName, workflowName, scope string, parameters map[string]any) (any, error) {
+	// Preserve the existing CRD default for callers that omit scope. Set Kind
+	// before service validation and ABAC so both use the exact same reference.
+	var kind openchoreov1alpha1.WorkflowRefKind
+	switch scope {
+	case "", tools.ScopeCluster:
+		kind = openchoreov1alpha1.WorkflowRefKindClusterWorkflow
+	case tools.ScopeNamespace:
+		kind = openchoreov1alpha1.WorkflowRefKindWorkflow
+	default:
+		return nil, fmt.Errorf("invalid workflow scope %q: expected namespace or cluster", scope)
+	}
 	wfRun := &openchoreov1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			GenerateName: workflowName + "-run-",
@@ -567,6 +578,7 @@ func (h *MCPHandler) CreateWorkflowRun(ctx context.Context, namespaceName, workf
 		},
 		Spec: openchoreov1alpha1.WorkflowRunSpec{
 			Workflow: openchoreov1alpha1.WorkflowRunConfig{
+				Kind: kind,
 				Name: workflowName,
 			},
 		},

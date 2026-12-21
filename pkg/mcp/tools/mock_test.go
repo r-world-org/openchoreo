@@ -309,10 +309,10 @@ func (m *MockCoreToolsetHandler) GetTraitSchema(ctx context.Context, namespaceNa
 }
 
 func (m *MockCoreToolsetHandler) CreateWorkflowRun(
-	ctx context.Context, namespaceName, workflowName string,
+	ctx context.Context, namespaceName, workflowName, scope string,
 	parameters map[string]interface{},
 ) (any, error) {
-	m.recordCall("CreateWorkflowRun", namespaceName, workflowName, parameters)
+	m.recordCall("CreateWorkflowRun", namespaceName, workflowName, scope, parameters)
 	return `{"name":"workflow-run-1"}`, nil
 }
 
