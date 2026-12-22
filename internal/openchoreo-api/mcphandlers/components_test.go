@@ -1093,6 +1093,19 @@ func TestCreateWorkflowRunReferenceScope(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+	t.Run("namespace scope without optional parameters", func(t *testing.T) {
+		svc := workflowrunmocks.NewMockService(t)
+		svc.EXPECT().CreateWorkflowRun(mock.Anything, testNS, mock.MatchedBy(func(wr *openchoreov1alpha1.WorkflowRun) bool {
+			return wr.Namespace == testNS &&
+				wr.GenerateName == "fixture-run-" &&
+				wr.Spec.Workflow.Name == "fixture" &&
+				wr.Spec.Workflow.Kind == openchoreov1alpha1.WorkflowRefKindWorkflow &&
+				wr.Spec.Workflow.Parameters == nil
+		})).Return(&openchoreov1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Name: "fixture-run-1", Namespace: testNS}}, nil)
+		h := newTestHandler(withWorkflowRunService(svc))
+		_, err := h.CreateWorkflowRun(context.Background(), testNS, "fixture", "namespace", nil)
+		require.NoError(t, err)
+	})
 	t.Run("invalid scope rejects before creating", func(t *testing.T) {
 		svc := workflowrunmocks.NewMockService(t)
 		h := newTestHandler(withWorkflowRunService(svc))
