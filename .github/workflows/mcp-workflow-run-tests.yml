@@ -1,14 +1,9 @@
 name: MCP Workflow Run Tests
 on:
+  push:
+    branches: ["main", "release-v*"]
   pull_request:
     branches: ["main", "release-v*"]
-    paths:
-      - 'pkg/mcp/**'
-      - 'internal/openchoreo-api/mcphandlers/**'
-      - 'internal/openchoreo-api/services/workflowrun/**'
-      - '.github/workflows/mcp-workflow-run-tests.yml'
-      - 'go.mod'
-      - 'go.sum'
 
 permissions:
   contents: read
