@@ -528,7 +528,7 @@ type BuildToolsetHandler interface {
 		ctx context.Context, namespaceName, projectName, componentName, commit string,
 	) (any, error)
 	CreateWorkflowRun(
-		ctx context.Context, namespaceName, workflowName string,
+		ctx context.Context, namespaceName, workflowName, scope string,
 		parameters map[string]any,
 	) (any, error)
 	ListWorkflowRuns(

@@ -584,10 +584,15 @@ func (t *Toolsets) RegisterCreateWorkflowRun(s *mcp.Server, perms map[string]Too
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
 		Description: "Create a new workflow run by specifying a workflow name and optional parameters. " +
-			"Workflows define automated processes like CI/CD pipelines that execute on the workflow plane.",
+			"Use scope=\"namespace\" for a Workflow in namespace_name or scope=\"cluster\" for a ClusterWorkflow (legacy default). " +
+			"The run is always created in namespace_name.",
 		InputSchema: createSchema(map[string]any{
 			"namespace_name": defaultStringProperty(),
-			"name":           stringProperty("Name of the Workflow CR to execute"),
+			"name":           stringProperty("Name of the Workflow or ClusterWorkflow CR to execute"),
+			"scope": map[string]any{
+				"type": "string", "enum": []string{ScopeNamespace, ScopeCluster}, "default": ScopeCluster,
+				"description": "Workflow reference scope: namespace or cluster (legacy default). namespace_name is required for both.",
+			},
 			"parameters": map[string]any{
 				"type":        "object",
 				"description": "Optional: Parameters to pass to the workflow execution",
@@ -596,9 +601,10 @@ func (t *Toolsets) RegisterCreateWorkflowRun(s *mcp.Server, perms map[string]Too
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
 		NamespaceName string                 `json:"namespace_name"`
 		Name          string                 `json:"name"`
+		Scope         string                 `json:"scope,omitempty"`
 		Parameters    map[string]interface{} `json:"parameters"`
 	}) (*mcp.CallToolResult, any, error) {
-		result, err := t.BuildToolset.CreateWorkflowRun(ctx, args.NamespaceName, args.Name, args.Parameters)
+		result, err := t.BuildToolset.CreateWorkflowRun(ctx, args.NamespaceName, args.Name, args.Scope, args.Parameters)
 		return handleToolResult(result, err)
 	})
 }

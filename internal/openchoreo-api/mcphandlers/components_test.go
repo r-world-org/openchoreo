@@ -1067,3 +1067,49 @@ func TestTriggerWorkflowRun(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+func TestCreateWorkflowRunReferenceScope(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		scope string
+		kind  openchoreov1alpha1.WorkflowRefKind
+	}{
+		{"explicit namespace", "namespace", openchoreov1alpha1.WorkflowRefKindWorkflow},
+		{"explicit cluster", "cluster", openchoreov1alpha1.WorkflowRefKindClusterWorkflow},
+		{"legacy omitted scope", "", openchoreov1alpha1.WorkflowRefKindClusterWorkflow},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := workflowrunmocks.NewMockService(t)
+			svc.EXPECT().CreateWorkflowRun(mock.Anything, testNS, mock.MatchedBy(func(wr *openchoreov1alpha1.WorkflowRun) bool {
+				return wr.Namespace == testNS &&
+					wr.GenerateName == "fixture-run-" &&
+					wr.Spec.Workflow.Name == "fixture" &&
+					wr.Spec.Workflow.Kind == tt.kind &&
+					wr.Spec.Workflow.Parameters != nil &&
+					string(wr.Spec.Workflow.Parameters.Raw) == `{"branch":"main"}`
+			})).Return(&openchoreov1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Name: "fixture-run-1", Namespace: testNS}}, nil)
+			h := newTestHandler(withWorkflowRunService(svc))
+			_, err := h.CreateWorkflowRun(context.Background(), testNS, "fixture", tt.scope, map[string]any{"branch": "main"})
+			require.NoError(t, err)
+		})
+	}
+	t.Run("namespace scope without optional parameters", func(t *testing.T) {
+		svc := workflowrunmocks.NewMockService(t)
+		svc.EXPECT().CreateWorkflowRun(mock.Anything, testNS, mock.MatchedBy(func(wr *openchoreov1alpha1.WorkflowRun) bool {
+			return wr.Namespace == testNS &&
+				wr.GenerateName == "fixture-run-" &&
+				wr.Spec.Workflow.Name == "fixture" &&
+				wr.Spec.Workflow.Kind == openchoreov1alpha1.WorkflowRefKindWorkflow &&
+				wr.Spec.Workflow.Parameters == nil
+		})).Return(&openchoreov1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Name: "fixture-run-1", Namespace: testNS}}, nil)
+		h := newTestHandler(withWorkflowRunService(svc))
+		_, err := h.CreateWorkflowRun(context.Background(), testNS, "fixture", "namespace", nil)
+		require.NoError(t, err)
+	})
+	t.Run("invalid scope rejects before creating", func(t *testing.T) {
+		svc := workflowrunmocks.NewMockService(t)
+		h := newTestHandler(withWorkflowRunService(svc))
+		_, err := h.CreateWorkflowRun(context.Background(), testNS, "fixture", "global", nil)
+		require.ErrorContains(t, err, "invalid workflow scope")
+	})
+}
