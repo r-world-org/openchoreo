@@ -123,24 +123,42 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build and push images and helm charts
+      - name: Build and push commit images when needed
         if: github.event_name == 'push' && steps.check-images.outputs.skip != 'true'
         run: |
-          echo "Building and pushing Docker images with tag ${{ env.GIT_SHA_SHORT }}..."
-          make docker.push-multiarch TAG=${{ env.GIT_SHA_SHORT }}
+          set -euo pipefail
+          echo "Building and pushing Docker images with tag $GIT_SHA_SHORT..."
+          make docker.push-multiarch TAG="$GIT_SHA_SHORT"
 
-          # Retag images as latest-dev for main branch only
-          if [[ "${GITHUB_REF}" == "refs/heads/main" && "${PUBLISH_LATEST}" == "true" ]]; then
-            make docker.retag-registry SOURCE_TAG=${{ env.GIT_SHA_SHORT }} NEW_TAG=latest-dev
-          fi
+      - name: Retag latest-dev images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.PUBLISH_LATEST == 'true'
+        run: make docker.retag-registry SOURCE_TAG="$GIT_SHA_SHORT" NEW_TAG=latest-dev
 
-          # Package and push Helm charts
-          echo "Packaging and pushing Helm charts with SHA ${{ env.GIT_SHA_SHORT }}..."
-          make helm-push TAG=${{ env.GIT_SHA_SHORT }} HELM_CHART_VERSION=0.0.0-${{ env.GIT_SHA_SHORT }}
+      # A completed image push must not suppress missing chart publication.
+      - name: Publish missing commit Helm charts
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          VERSION="0.0.0-$GIT_SHA_SHORT"
+          for chart_file in install/helm/*/Chart.yaml; do
+            chart="$(basename "$(dirname "$chart_file")")"
+            ref="${HELM_OCI_REGISTRY%/}/$chart"
+            if helm show chart "$ref" --version "$VERSION" >/dev/null 2>&1; then
+              echo "$chart:$VERSION already exists; skipping."
+              continue
+            fi
+            make "helm-push.$chart" TAG="$GIT_SHA_SHORT" HELM_CHART_VERSION="$VERSION"
+            # Do not mark a chart published until the version can be read back.
+            for attempt in 1 2 3; do
+              if helm show chart "$ref" --version "$VERSION" >/dev/null; then break; fi
+              if [[ "$attempt" == 3 ]]; then exit 1; fi
+              sleep "$((attempt * 5))"
+            done
+          done
 
-          if [[ "${GITHUB_REF}" == "refs/heads/main" && "${PUBLISH_LATEST}" == "true" ]]; then
-            make helm-push TAG=latest-dev HELM_CHART_VERSION=0.0.0-latest-dev
-          fi
+      - name: Publish latest-dev Helm charts
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.PUBLISH_LATEST == 'true'
+        run: make helm-push TAG=latest-dev HELM_CHART_VERSION=0.0.0-latest-dev
 
       - name: Logout from container registry
         if: always() && github.event_name == 'push'

@@ -96,7 +96,22 @@ helm-push.%: helm-package.% ## Push helm chart for the specified chart name.
     		exit 1; \
 	fi
 	$(eval CHART_NAME := $(word 1,$(subst ., ,$*)))
-	helm push $(HELM_CHARTS_OUTPUT_DIR)/$(CHART_NAME)-$(HELM_CHART_VERSION).tgz $(HELM_OCI_REGISTRY)
+	@# Retry only the OCI tag read-after-write failure, using the same packaged bytes.
+	@for attempt in 1 2 3; do \
+		if output=$(helm push "$(HELM_CHARTS_OUTPUT_DIR)/$(CHART_NAME)-$(HELM_CHART_VERSION).tgz" "$(HELM_OCI_REGISTRY)" 2>&1); then \
+			printf '%s\n' "$output"; \
+			break; \
+		else \
+			status=$?; \
+			printf '%s\n' "$output" >&2; \
+			case "$output" in \
+				*'failed to perform "Tag" on destination:'*'not found'*) ;; \
+				*) exit $status ;; \
+			esac; \
+			if [ "$attempt" -eq 3 ]; then exit $status; fi; \
+			sleep $((attempt * 5)); \
+		fi; \
+	done
 
 .PHONY: helm-push
 helm-push: $(addprefix helm-push., $(HELM_CHART_NAMES)) ## Push all helm charts.
