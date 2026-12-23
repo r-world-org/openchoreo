@@ -155,6 +155,28 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRun(ctx context.Context, namesp
 	return wr, nil
 }
 
+func (s *workflowRunServiceWithAuthz) TerminateWorkflowRun(
+	ctx context.Context, namespaceName, runName, sourceUID string,
+) (*openchoreov1alpha1.WorkflowRun, error) {
+	run, err := s.GetWorkflowRun(ctx, namespaceName, runName)
+	if err != nil {
+		return nil, err
+	}
+	if sourceUID == "" || string(run.UID) != sourceUID {
+		return nil, fmt.Errorf("WorkflowRun UID does not match the requested instance")
+	}
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionUpdateWorkflowRun,
+		ResourceType: resourceTypeWorkflowRun,
+		ResourceID:   runName,
+		Hierarchy:    constructHierarchyForAuthzCheck(namespaceName, run.Labels),
+		Context:      workflowRunAuthzContext(namespaceName, run),
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.TerminateWorkflowRun(ctx, namespaceName, runName, sourceUID)
+}
+
 func (s *workflowRunServiceWithAuthz) DeleteWorkflowRun(ctx context.Context, namespaceName, runName string) error {
 	wr, err := s.internal.GetWorkflowRun(ctx, namespaceName, runName)
 	if err != nil {

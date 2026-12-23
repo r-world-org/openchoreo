@@ -323,6 +323,13 @@ func (m *MockCoreToolsetHandler) RetryWorkflowRun(
 	return `{"name":"workflow-run-retry"}`, nil
 }
 
+func (m *MockCoreToolsetHandler) TerminateWorkflowRun(
+	ctx context.Context, namespaceName, runName, sourceUID string,
+) (any, error) {
+	m.recordCall("TerminateWorkflowRun", namespaceName, runName, sourceUID)
+	return `{"status":"termination_requested"}`, nil
+}
+
 func (m *MockCoreToolsetHandler) ListWorkflowRuns(
 	ctx context.Context, namespaceName, projectName, componentName string,
 	opts ListOpts,

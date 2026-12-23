@@ -3177,6 +3177,9 @@ func TestApplyRenderedRunResource(t *testing.T) {
 		if labels["openchoreo.dev/workflowrun"] != "test-wfr" {
 			t.Errorf("expected workflowrun label, got %v", labels)
 		}
+		if labels["openchoreo.dev/workflowrun-uid"] != "test-uid" {
+			t.Errorf("expected WorkflowRun UID label, got %v", labels)
+		}
 		if labels["openchoreo.dev/managed-by"] != testManagedByLabelValue {
 			t.Errorf("expected managed-by label, got %v", labels)
 		}

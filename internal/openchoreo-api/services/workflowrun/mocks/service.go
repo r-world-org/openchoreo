@@ -500,6 +500,67 @@ func (_c *MockService_ListWorkflowRuns_Call) RunAndReturn(run func(context.Conte
 	return _c
 }
 
+// TerminateWorkflowRun provides a mock function with given fields: ctx, namespaceName, runName, sourceUID
+func (_m *MockService) TerminateWorkflowRun(ctx context.Context, namespaceName string, runName string, sourceUID string) (*v1alpha1.WorkflowRun, error) {
+	ret := _m.Called(ctx, namespaceName, runName, sourceUID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TerminateWorkflowRun")
+	}
+
+	var r0 *v1alpha1.WorkflowRun
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string) (*v1alpha1.WorkflowRun, error)); ok {
+		return rf(ctx, namespaceName, runName, sourceUID)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string) *v1alpha1.WorkflowRun); ok {
+		r0 = rf(ctx, namespaceName, runName, sourceUID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*v1alpha1.WorkflowRun)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, string) error); ok {
+		r1 = rf(ctx, namespaceName, runName, sourceUID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_TerminateWorkflowRun_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TerminateWorkflowRun'
+type MockService_TerminateWorkflowRun_Call struct {
+	*mock.Call
+}
+
+// TerminateWorkflowRun is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - runName string
+//   - sourceUID string
+func (_e *MockService_Expecter) TerminateWorkflowRun(ctx interface{}, namespaceName interface{}, runName interface{}, sourceUID interface{}) *MockService_TerminateWorkflowRun_Call {
+	return &MockService_TerminateWorkflowRun_Call{Call: _e.mock.On("TerminateWorkflowRun", ctx, namespaceName, runName, sourceUID)}
+}
+
+func (_c *MockService_TerminateWorkflowRun_Call) Run(run func(ctx context.Context, namespaceName string, runName string, sourceUID string)) *MockService_TerminateWorkflowRun_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string))
+	})
+	return _c
+}
+
+func (_c *MockService_TerminateWorkflowRun_Call) Return(_a0 *v1alpha1.WorkflowRun, _a1 error) *MockService_TerminateWorkflowRun_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_TerminateWorkflowRun_Call) RunAndReturn(run func(context.Context, string, string, string) (*v1alpha1.WorkflowRun, error)) *MockService_TerminateWorkflowRun_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // TriggerWorkflow provides a mock function with given fields: ctx, namespaceName, projectName, componentName, commit
 func (_m *MockService) TriggerWorkflow(ctx context.Context, namespaceName string, projectName string, componentName string, commit string) (*models.WorkflowRunTriggerResponse, error) {
 	ret := _m.Called(ctx, namespaceName, projectName, componentName, commit)

@@ -21,6 +21,9 @@ type Service interface {
 	GetWorkflowRunLogs(ctx context.Context, namespaceName, runName, taskName string, sinceSeconds *int64) ([]models.WorkflowRunLogEntry, error)
 	GetWorkflowRunArtifacts(ctx context.Context, namespaceName, runName string) ([]models.WorkflowRunArtifactEntry, error)
 	GetWorkflowRunEvents(ctx context.Context, namespaceName, runName, taskName string) ([]models.WorkflowRunEventEntry, error)
+	TerminateWorkflowRun(
+		ctx context.Context, namespaceName, runName, sourceUID string,
+	) (*openchoreov1alpha1.WorkflowRun, error)
 	DeleteWorkflowRun(ctx context.Context, namespaceName, runName string) error
 	// TriggerWorkflow creates a WorkflowRun from a component's workflow configuration.
 	// The authorized version is used by API handlers; the unauthz version is used by webhook processing.

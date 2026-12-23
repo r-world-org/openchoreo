@@ -73,6 +73,7 @@ var mcpEnrichment = map[string]mcpEnrichmentEntry{
 	// being executed, not the run being created, so ResourceArg is empty.
 	// trigger_workflow_run reaches the same operation — see mcpAliases.
 	"CreateWorkflowRun": {ToolName: "create_workflow_run"},
+	"UpdateWorkflowRun": {ToolName: "terminate_workflow_run", ResourceArg: "run_name"},
 
 	"CreateDeploymentPipeline": {ToolName: "create_deployment_pipeline", ResourceArg: "name"},
 	"UpdateDeploymentPipeline": {ToolName: "update_deployment_pipeline", ResourceArg: "name"},

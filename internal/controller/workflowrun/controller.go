@@ -370,6 +370,7 @@ func (r *Reconciler) applyRenderedRunResource(
 		}
 		labels["openchoreo.dev/workflowrun"] = workflowRun.Name
 		labels["openchoreo.dev/workflowrun-namespace"] = workflowRun.Namespace
+		labels["openchoreo.dev/workflowrun-uid"] = string(workflowRun.UID)
 		labels["openchoreo.dev/managed-by"] = "workflowrun-controller"
 		unstructuredResource.SetLabels(labels)
 	}

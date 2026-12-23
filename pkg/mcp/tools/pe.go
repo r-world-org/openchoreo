@@ -640,6 +640,30 @@ func (t *Toolsets) RegisterRetryWorkflowRun(s *mcp.Server, perms map[string]Tool
 	})
 }
 
+func (t *Toolsets) RegisterTerminateWorkflowRun(s *mcp.Server, perms map[string]ToolPermission) {
+	const name = "terminate_workflow_run"
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionUpdateWorkflowRun}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: name,
+		Description: "Terminate a pending or running native Argo workflow run without deleting its record. " +
+			"Requires source UID, workflowrun:view and workflowrun:update. " +
+			"Termination skips exit handlers; the request is asynchronous. " +
+			"Verify the final phase with get_workflow_run_status.",
+		InputSchema: createSchema(map[string]any{
+			"namespace_name": defaultStringProperty(),
+			"run_name":       stringProperty("Name of the active WorkflowRun"),
+			"source_uid":     stringProperty("Exact WorkflowRun UID from get_workflow_run"),
+		}, []string{"namespace_name", "run_name", "source_uid"}),
+	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
+		NamespaceName string `json:"namespace_name"`
+		RunName       string `json:"run_name"`
+		SourceUID     string `json:"source_uid"`
+	}) (*mcp.CallToolResult, any, error) {
+		result, err := t.BuildToolset.TerminateWorkflowRun(ctx, args.NamespaceName, args.RunName, args.SourceUID)
+		return handleToolResult(result, err)
+	})
+}
+
 func (t *Toolsets) RegisterListWorkflowRuns(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "list_workflow_runs"
 	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewWorkflowRun}

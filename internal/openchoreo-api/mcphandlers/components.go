@@ -673,6 +673,19 @@ func isRetryableWorkflowRun(run *openchoreov1alpha1.WorkflowRun) bool {
 		!meta.IsStatusConditionTrue(run.Status.Conditions, "WorkflowSucceeded")
 }
 
+func (h *MCPHandler) TerminateWorkflowRun(
+	ctx context.Context, namespaceName, runName, sourceUID string,
+) (any, error) {
+	run, err := h.services.WorkflowRunService.TerminateWorkflowRun(ctx, namespaceName, runName, sourceUID)
+	if err != nil {
+		return nil, err
+	}
+	setAuditResource(ctx, run)
+	return mutationResult(run, "termination_requested", map[string]any{
+		"shutdown": "Terminate",
+	}), nil
+}
+
 func (h *MCPHandler) ListWorkflowRuns(ctx context.Context, namespaceName, projectName, componentName string, opts tools.ListOpts) (any, error) {
 	result, err := h.services.WorkflowRunService.ListWorkflowRuns(ctx, namespaceName, projectName, componentName, "", toServiceListOptions(opts))
 	if err != nil {

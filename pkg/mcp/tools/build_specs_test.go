@@ -78,6 +78,24 @@ func buildWorkflowRunSpecs() []toolTestSpec {
 			},
 		},
 		{
+			name:                "terminate_workflow_run",
+			toolset:             "build",
+			descriptionKeywords: []string{"terminate", "workflow", "run"},
+			descriptionMinLen:   10,
+			requiredParams:      []string{"namespace_name", "run_name", "source_uid"},
+			testArgs: map[string]any{
+				"namespace_name": testNamespaceName,
+				"run_name":       testWorkflowRunName,
+				"source_uid":     "source-uid",
+			},
+			expectedMethod: "TerminateWorkflowRun",
+			validateCall: func(t *testing.T, args []interface{}) {
+				if args[0] != testNamespaceName || args[1] != testWorkflowRunName || args[2] != "source-uid" {
+					t.Errorf("Unexpected termination arguments: %v", args)
+				}
+			},
+		},
+		{
 			name:                "list_workflow_runs",
 			toolset:             "build",
 			descriptionKeywords: []string{"list", "workflow", "run"},
