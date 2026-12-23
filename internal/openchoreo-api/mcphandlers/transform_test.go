@@ -1012,7 +1012,7 @@ func TestWorkflowRunDetail(t *testing.T) {
 	taskCompleted := metav1.NewTime(time.Date(2025, 6, 15, 10, 3, 0, 0, time.UTC))
 
 	wr := &openchoreov1alpha1.WorkflowRun{
-		ObjectMeta: metav1.ObjectMeta{Name: "run-1", Namespace: "org-ns"},
+		ObjectMeta: metav1.ObjectMeta{Name: "run-1", Namespace: "org-ns", UID: "run-uid"},
 		Spec: openchoreov1alpha1.WorkflowRunSpec{
 			Workflow: openchoreov1alpha1.WorkflowRunConfig{
 				Name:       "build",
@@ -1037,6 +1037,7 @@ func TestWorkflowRunDetail(t *testing.T) {
 	}
 
 	m := workflowRunDetail(wr)
+	assert.Equal(t, "run-uid", m["uid"])
 	assert.Equal(t, "build", m["workflowName"])
 	params, ok := m["parameters"].(map[string]any)
 	require.True(t, ok, "expected parameters to be map[string]any")

@@ -165,6 +165,7 @@ var mcpEnrichment = map[string]mcpEnrichmentEntry{
 // create_workflow_run.
 var mcpAliases = []audit.MCPAlias{
 	{OperationID: "CreateWorkflowRun", ToolName: "trigger_workflow_run"},
+	{OperationID: "CreateWorkflowRun", ToolName: "retry_workflow_run", ResourceArg: "new_run_name"},
 }
 
 // validateEnrichmentKeys reports an error if any key in enrichment doesn't

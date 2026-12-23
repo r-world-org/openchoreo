@@ -8,10 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/controller"
@@ -604,6 +607,70 @@ func (h *MCPHandler) CreateWorkflowRun(ctx context.Context, namespaceName, workf
 	return mutationResult(created, "created", map[string]any{
 		"workflowName": workflowName,
 	}), nil
+}
+
+// RetryWorkflowRun creates a new native run, never mutating the failed execution.
+// The caller supplies the source UID and a unique target name so a stale reference
+// or a repeated delivery cannot create a different execution accidentally.
+func (h *MCPHandler) RetryWorkflowRun(
+	ctx context.Context, namespaceName, runName, sourceUID, newRunName string,
+) (any, error) {
+	if sourceUID == "" || newRunName == runName || len(validation.IsDNS1123Label(newRunName)) != 0 {
+		return nil, fmt.Errorf("source UID and a distinct valid new run name are required")
+	}
+	source, err := h.services.WorkflowRunService.GetWorkflowRun(ctx, namespaceName, runName)
+	if err != nil {
+		return nil, err
+	}
+	if source.UID == "" || string(source.UID) != sourceUID || source.DeletionTimestamp != nil {
+		return nil, fmt.Errorf("source WorkflowRun identity no longer matches or is being deleted")
+	}
+	if !isRetryableWorkflowRun(source) {
+		return nil, fmt.Errorf("only a completed, failed workflow execution can be retried")
+	}
+
+	// Copy the input spec and labels (including immutable project/component
+	// ownership); do not copy status, owner references, finalizers or runtime metadata.
+	retryRun := &openchoreov1alpha1.WorkflowRun{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      newRunName,
+			Namespace: namespaceName,
+			Labels:    maps.Clone(source.Labels),
+			Annotations: map[string]string{
+				"openchoreo.dev/retry-of-name": source.Name,
+				"openchoreo.dev/retry-of-uid":  string(source.UID),
+			},
+		},
+		Spec: *source.Spec.DeepCopy(),
+	}
+	// Preserve the CRD's default reference scope for older persisted runs.
+	if retryRun.Spec.Workflow.Kind == "" {
+		retryRun.Spec.Workflow.Kind = openchoreov1alpha1.WorkflowRefKindClusterWorkflow
+	}
+	// The existing authorized service requires workflowrun:create on this
+	// exact namespace, owner hierarchy and Workflow/ClusterWorkflow reference.
+	created, err := h.services.WorkflowRunService.CreateWorkflowRun(ctx, namespaceName, retryRun)
+	if err != nil {
+		return nil, err
+	}
+	setAuditResource(ctx, created)
+	return mutationResult(created, "created", map[string]any{
+		"retryOf":      source.Name,
+		"retryOfUID":   string(source.UID),
+		"workflowName": source.Spec.Workflow.Name,
+	}), nil
+}
+
+func isRetryableWorkflowRun(run *openchoreov1alpha1.WorkflowRun) bool {
+	failed := meta.FindStatusCondition(run.Status.Conditions, "WorkflowFailed")
+	completed := meta.FindStatusCondition(run.Status.Conditions, "WorkflowCompleted")
+	return run.Status.RunReference != nil &&
+		failed != nil && failed.Status == metav1.ConditionTrue && failed.Reason == "WorkflowFailed" &&
+		failed.ObservedGeneration == run.Generation &&
+		completed != nil && completed.Status == metav1.ConditionTrue && completed.Reason == "WorkflowFailed" &&
+		completed.ObservedGeneration == run.Generation &&
+		!meta.IsStatusConditionTrue(run.Status.Conditions, "WorkflowRunning") &&
+		!meta.IsStatusConditionTrue(run.Status.Conditions, "WorkflowSucceeded")
 }
 
 func (h *MCPHandler) ListWorkflowRuns(ctx context.Context, namespaceName, projectName, componentName string, opts tools.ListOpts) (any, error) {
