@@ -144,6 +144,24 @@ func buildWorkflowRunSpecs() []toolTestSpec {
 				}
 			},
 		},
+		{
+			name:                "get_workflow_run_artifacts",
+			toolset:             "build",
+			descriptionKeywords: []string{"workflow", "run", "artifacts"},
+			descriptionMinLen:   10,
+			requiredParams:      []string{"namespace_name", "run_name"},
+			optionalParams:      []string{},
+			testArgs: map[string]any{
+				"namespace_name": testNamespaceName,
+				"run_name":       testWorkflowRunName,
+			},
+			expectedMethod: "GetWorkflowRunArtifacts",
+			validateCall: func(t *testing.T, args []interface{}) {
+				if args[0] != testNamespaceName || args[1] != testWorkflowRunName {
+					t.Errorf("Expected (%s, %s), got (%v, %v)", testNamespaceName, testWorkflowRunName, args[0], args[1])
+				}
+			},
+		},
 	}
 }
 

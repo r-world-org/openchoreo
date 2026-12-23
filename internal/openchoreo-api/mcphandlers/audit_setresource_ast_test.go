@@ -49,7 +49,7 @@ var setResourceExemptions = map[string]string{}
 // or add it to extraWriteMethods; if it only reads, just update the total.
 const (
 	wantCheckedWriteMethods = 54
-	wantHandlerMethods      = 170
+	wantHandlerMethods      = 171
 )
 
 // TestMCPHandlers_WritesCallSetResource statically guards the UID gap on the

@@ -136,7 +136,7 @@ func TestAuditCoverage(t *testing.T) {
 	// clear count mismatch instead of this test quietly covering fewer tools
 	// than actually exist.
 	t.Run("registers every known tool", func(t *testing.T) {
-		const wantTools = 130
+		const wantTools = 131
 		if len(perms) != wantTools {
 			t.Errorf("registerAllToolsets(t) registered %d tools, want %d", len(perms), wantTools)
 		}

@@ -189,6 +189,23 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRunLogs(ctx context.Context, na
 	return s.internal.GetWorkflowRunLogs(ctx, namespaceName, runName, taskName, sinceSeconds)
 }
 
+func (s *workflowRunServiceWithAuthz) GetWorkflowRunArtifacts(ctx context.Context, namespaceName, runName string) ([]models.WorkflowRunArtifactEntry, error) {
+	wr, err := s.internal.GetWorkflowRun(ctx, namespaceName, runName)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewWorkflowRun,
+		ResourceType: resourceTypeWorkflowRun,
+		ResourceID:   runName,
+		Hierarchy:    constructHierarchyForAuthzCheck(namespaceName, wr.Labels),
+		Context:      workflowRunAuthzContext(namespaceName, wr),
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.GetWorkflowRunArtifacts(ctx, namespaceName, runName)
+}
+
 func (s *workflowRunServiceWithAuthz) GetWorkflowRunEvents(ctx context.Context, namespaceName, runName, taskName string) ([]models.WorkflowRunEventEntry, error) {
 	wr, err := s.internal.GetWorkflowRun(ctx, namespaceName, runName)
 	if err != nil {

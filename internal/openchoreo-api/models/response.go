@@ -601,6 +601,16 @@ type WorkflowRunLogEntry struct {
 	Log       string `json:"log"`
 }
 
+// WorkflowRunArtifactEntry describes output artifact metadata reported by the runtime.
+// It intentionally omits artifact locations, credentials, and inline data.
+type WorkflowRunArtifactEntry struct {
+	Name     string `json:"name"`
+	NodeID   string `json:"nodeId,omitempty"`
+	NodeName string `json:"nodeName,omitempty"`
+	Scope    string `json:"scope"`
+	Deleted  bool   `json:"deleted"`
+}
+
 // WorkflowRunEventEntry represents an event entry for workflow run events
 type WorkflowRunEventEntry struct {
 	Timestamp string `json:"timestamp"`

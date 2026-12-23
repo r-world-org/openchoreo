@@ -640,6 +640,14 @@ func (h *MCPHandler) GetWorkflowRunLogs(
 	return map[string]any{"logs": logs}, nil
 }
 
+func (h *MCPHandler) GetWorkflowRunArtifacts(ctx context.Context, namespaceName, runName string) (any, error) {
+	artifacts, err := h.services.WorkflowRunService.GetWorkflowRunArtifacts(ctx, namespaceName, runName)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"artifacts": artifacts}, nil
+}
+
 func (h *MCPHandler) GetWorkflowRunEvents(ctx context.Context, namespaceName, runName, taskName string) (any, error) {
 	events, err := h.services.WorkflowRunService.GetWorkflowRunEvents(ctx, namespaceName, runName, taskName)
 	if err != nil {

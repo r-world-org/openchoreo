@@ -709,6 +709,27 @@ func (t *Toolsets) RegisterGetWorkflowRunLogs(s *mcp.Server, perms map[string]To
 	})
 }
 
+func (t *Toolsets) RegisterGetWorkflowRunArtifacts(s *mcp.Server, perms map[string]ToolPermission) {
+	const name = "get_workflow_run_artifacts"
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewWorkflowRun}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: name,
+		Description: "Get metadata for output artifacts reported by the native workflow run. " +
+			"Returns workflow and task output names and deletion flags, not artifact contents or storage credentials. " +
+			"Requires the live Argo Workflow and accessible node status; does not verify retained objects.",
+		InputSchema: createSchema(map[string]any{
+			"namespace_name": defaultStringProperty(),
+			"run_name":       stringProperty("Use list_workflow_runs to discover valid names"),
+		}, []string{"namespace_name", "run_name"}),
+	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
+		NamespaceName string `json:"namespace_name"`
+		RunName       string `json:"run_name"`
+	}) (*mcp.CallToolResult, any, error) {
+		result, err := t.BuildToolset.GetWorkflowRunArtifacts(ctx, args.NamespaceName, args.RunName)
+		return handleToolResult(result, err)
+	})
+}
+
 func (t *Toolsets) RegisterGetWorkflowRunEvents(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "get_workflow_run_events"
 	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewWorkflowRun}
