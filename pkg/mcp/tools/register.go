@@ -93,6 +93,7 @@ func (t *Toolsets) buildToolRegistrations() []RegisterFunc {
 		t.RegisterGetWorkflowRunStatus,
 		t.RegisterGetWorkflowRunLogs,
 		t.RegisterGetWorkflowRunEvents,
+		t.RegisterGetWorkflowRunArtifacts,
 		// Workflow read. Scope-collapsed: pass scope="cluster" for a platform-wide ClusterWorkflow.
 		t.RegisterListWorkflows,
 		t.RegisterGetWorkflow,

@@ -317,6 +317,66 @@ func (_c *MockService_GetWorkflowRunLogs_Call) RunAndReturn(run func(context.Con
 	return _c
 }
 
+// GetWorkflowRunArtifacts provides a mock function with given fields: ctx, namespaceName, runName
+func (_m *MockService) GetWorkflowRunArtifacts(ctx context.Context, namespaceName string, runName string) ([]models.WorkflowRunArtifactEntry, error) {
+	ret := _m.Called(ctx, namespaceName, runName)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetWorkflowRunArtifacts")
+	}
+
+	var r0 []models.WorkflowRunArtifactEntry
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) ([]models.WorkflowRunArtifactEntry, error)); ok {
+		return rf(ctx, namespaceName, runName)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) []models.WorkflowRunArtifactEntry); ok {
+		r0 = rf(ctx, namespaceName, runName)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.WorkflowRunArtifactEntry)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = rf(ctx, namespaceName, runName)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_GetWorkflowRunArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetWorkflowRunArtifacts'
+type MockService_GetWorkflowRunArtifacts_Call struct {
+	*mock.Call
+}
+
+// GetWorkflowRunArtifacts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - runName string
+func (_e *MockService_Expecter) GetWorkflowRunArtifacts(ctx interface{}, namespaceName interface{}, runName interface{}) *MockService_GetWorkflowRunArtifacts_Call {
+	return &MockService_GetWorkflowRunArtifacts_Call{Call: _e.mock.On("GetWorkflowRunArtifacts", ctx, namespaceName, runName)}
+}
+
+func (_c *MockService_GetWorkflowRunArtifacts_Call) Run(run func(ctx context.Context, namespaceName string, runName string)) *MockService_GetWorkflowRunArtifacts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string))
+	})
+	return _c
+}
+
+func (_c *MockService_GetWorkflowRunArtifacts_Call) Return(_a0 []models.WorkflowRunArtifactEntry, _a1 error) *MockService_GetWorkflowRunArtifacts_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_GetWorkflowRunArtifacts_Call) RunAndReturn(run func(context.Context, string, string) ([]models.WorkflowRunArtifactEntry, error)) *MockService_GetWorkflowRunArtifacts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetWorkflowRunStatus provides a mock function with given fields: ctx, namespaceName, runName
 func (_m *MockService) GetWorkflowRunStatus(ctx context.Context, namespaceName string, runName string) (*models.WorkflowRunStatusResponse, error) {
 	ret := _m.Called(ctx, namespaceName, runName)

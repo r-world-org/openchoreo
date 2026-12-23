@@ -579,6 +579,54 @@ func TestGetWorkflowRunEvents_Authz(t *testing.T) {
 	})
 }
 
+func TestGetWorkflowRunArtifacts_Authz(t *testing.T) {
+	run := newWorkflowRun(testRunName, testProjectName, testComponentName)
+
+	t.Run("denied before fetching artifacts", func(t *testing.T) {
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(run, nil)
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.Anything).Return(denyDecision(), nil)
+
+		svc := newAuthzService(t, mockSvc, mockPDP)
+		_, err := svc.GetWorkflowRunArtifacts(ctxWithSubject(), testNamespace, testRunName)
+		require.ErrorIs(t, err, services.ErrForbidden)
+	})
+
+	t.Run("not found does not check authz", func(t *testing.T) {
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, "nonexistent").
+			Return(nil, workflowrun.ErrWorkflowRunNotFound)
+
+		svc := newAuthzService(t, mockSvc, mockPDP)
+		_, err := svc.GetWorkflowRunArtifacts(ctxWithSubject(), testNamespace, "nonexistent")
+		require.ErrorIs(t, err, workflowrun.ErrWorkflowRunNotFound)
+	})
+
+	t.Run("allowed delegates to internal service", func(t *testing.T) {
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		artifacts := []models.WorkflowRunArtifactEntry{{Name: "report", Scope: "workflow"}}
+		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(run, nil)
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewWorkflowRun &&
+				req.Context.Resource.Workflow == testNamespace+"/"+testWorkflowName
+		})).Return(allowDecision(), nil)
+		mockSvc.EXPECT().GetWorkflowRunArtifacts(mock.Anything, testNamespace, testRunName).
+			Return(artifacts, nil)
+
+		svc := newAuthzService(t, mockSvc, mockPDP)
+		result, err := svc.GetWorkflowRunArtifacts(ctxWithSubject(), testNamespace, testRunName)
+		require.NoError(t, err)
+		assert.Len(t, result, 1)
+		assert.Equal(t, "report", result[0].Name)
+	})
+}
+
 // ---------------------------------------------------------------------------
 // GetWorkflowRunStatus authz tests
 // ---------------------------------------------------------------------------

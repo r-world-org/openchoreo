@@ -19,6 +19,7 @@ type Service interface {
 	GetWorkflowRun(ctx context.Context, namespaceName, runName string) (*openchoreov1alpha1.WorkflowRun, error)
 	GetWorkflowRunStatus(ctx context.Context, namespaceName, runName string) (*models.WorkflowRunStatusResponse, error)
 	GetWorkflowRunLogs(ctx context.Context, namespaceName, runName, taskName string, sinceSeconds *int64) ([]models.WorkflowRunLogEntry, error)
+	GetWorkflowRunArtifacts(ctx context.Context, namespaceName, runName string) ([]models.WorkflowRunArtifactEntry, error)
 	GetWorkflowRunEvents(ctx context.Context, namespaceName, runName, taskName string) ([]models.WorkflowRunEventEntry, error)
 	DeleteWorkflowRun(ctx context.Context, namespaceName, runName string) error
 	// TriggerWorkflow creates a WorkflowRun from a component's workflow configuration.

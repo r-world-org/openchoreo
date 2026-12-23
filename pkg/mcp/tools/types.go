@@ -540,6 +540,7 @@ type BuildToolsetHandler interface {
 	GetWorkflowRunLogs(
 		ctx context.Context, namespaceName, runName, taskName string, sinceSeconds *int64,
 	) (any, error)
+	GetWorkflowRunArtifacts(ctx context.Context, namespaceName, runName string) (any, error)
 	GetWorkflowRunEvents(ctx context.Context, namespaceName, runName, taskName string) (any, error)
 	ListWorkflows(ctx context.Context, namespaceName string, opts ListOpts) (any, error)
 	GetWorkflow(ctx context.Context, namespaceName, workflowName string) (any, error)
