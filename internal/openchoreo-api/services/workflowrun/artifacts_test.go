@@ -19,8 +19,8 @@ func TestArtifactMetadata(t *testing.T) {
 		Status: argoproj.WorkflowStatus{
 			Outputs: &argoproj.Outputs{Artifacts: argoproj.Artifacts{{Name: "summary"}}},
 			Nodes: argoproj.Nodes{
-				"z": {Name: "run.upload", Outputs: &argoproj.Outputs{Artifacts: argoproj.Artifacts{{Name: "second", Deleted: true}}}},
-				"a": {Name: "run.build", Outputs: &argoproj.Outputs{Artifacts: argoproj.Artifacts{{Name: "first", Path: "/private/path"}}}},
+				"z":     {Name: "run.upload", Outputs: &argoproj.Outputs{Artifacts: argoproj.Artifacts{{Name: "second", Deleted: true}}}},
+				"a":     {Name: "run.build", Outputs: &argoproj.Outputs{Artifacts: argoproj.Artifacts{{Name: "first", Path: "/private/path"}}}},
 				"empty": {},
 			},
 		},

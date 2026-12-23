@@ -341,7 +341,9 @@ func (m *MockCoreToolsetHandler) GetWorkflowRunLogs(
 	return `{"logs":[]}`, nil
 }
 
-func (m *MockCoreToolsetHandler) GetWorkflowRunArtifacts(ctx context.Context, namespaceName, runName string) (any, error) {
+func (m *MockCoreToolsetHandler) GetWorkflowRunArtifacts(
+	ctx context.Context, namespaceName, runName string,
+) (any, error) {
 	m.recordCall("GetWorkflowRunArtifacts", namespaceName, runName)
 	return `{"artifacts":[]}`, nil
 }
