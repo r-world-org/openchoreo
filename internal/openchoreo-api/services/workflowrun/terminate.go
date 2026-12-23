@@ -59,16 +59,16 @@ func requestRuntimeTermination(
 	// resources must also carry the controller's explicit source UID label.
 	if run.UID == "" || !ownsArtifactRuntime(run, workflow) ||
 		(run.Namespace != workflow.Namespace && workflow.Labels["openchoreo.dev/workflowrun-uid"] != string(run.UID)) {
-		return fmt.Errorf("Workflow runtime ownership UID could not be verified")
+		return fmt.Errorf("workflow runtime ownership UID could not be verified")
 	}
 	if workflow.DeletionTimestamp != nil || workflow.UID == "" || workflow.ResourceVersion == "" {
-		return fmt.Errorf("Workflow runtime identity is incomplete or the runtime is being deleted")
+		return fmt.Errorf("workflow runtime identity is incomplete or the runtime is being deleted")
 	}
 	if workflow.Spec.Shutdown == argoproj.ShutdownStrategyTerminate {
 		return nil
 	}
 	if workflow.Spec.Shutdown != argoproj.ShutdownStrategyNone {
-		return fmt.Errorf("Workflow runtime already has another shutdown strategy")
+		return fmt.Errorf("workflow runtime already has another shutdown strategy")
 	}
 	if workflow.Status.Phase != argoproj.WorkflowPending && workflow.Status.Phase != argoproj.WorkflowRunning {
 		return fmt.Errorf("only a pending or running Workflow runtime can be terminated")
