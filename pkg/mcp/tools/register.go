@@ -89,6 +89,7 @@ func (t *Toolsets) buildToolRegistrations() []RegisterFunc {
 		t.RegisterTriggerWorkflowRun,
 		t.RegisterCreateWorkflowRun,
 		t.RegisterRetryWorkflowRun,
+		t.RegisterTerminateWorkflowRun,
 		t.RegisterListWorkflowRuns,
 		t.RegisterGetWorkflowRun,
 		t.RegisterGetWorkflowRunStatus,

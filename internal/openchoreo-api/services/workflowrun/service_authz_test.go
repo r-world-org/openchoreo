@@ -579,6 +579,56 @@ func TestGetWorkflowRunEvents_Authz(t *testing.T) {
 	})
 }
 
+func TestTerminateWorkflowRun_Authz(t *testing.T) {
+	run := newWorkflowRun(testRunName, testProjectName, testComponentName)
+	run.UID = "source-uid"
+	for _, tt := range []struct {
+		name        string
+		viewAllowed bool
+		updateAllow bool
+	}{
+		{"view denied", false, false},
+		{"update denied", true, false},
+		{"allowed", true, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			mockSvc := wfrmocks.NewMockService(t)
+			mockPDP := authzmocks.NewMockPDP(t)
+			mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(run, nil)
+			view := denyDecision()
+			if tt.viewAllowed {
+				view = allowDecision()
+			}
+			mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+				return req.Action == authz.ActionViewWorkflowRun &&
+					req.Context.Resource.Workflow == testNamespace+"/"+testWorkflowName
+			})).Return(view, nil)
+			if tt.viewAllowed {
+				update := denyDecision()
+				if tt.updateAllow {
+					update = allowDecision()
+				}
+				mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+					return req.Action == authz.ActionUpdateWorkflowRun &&
+						req.Context.Resource.Workflow == testNamespace+"/"+testWorkflowName
+				})).Return(update, nil)
+			}
+			if tt.updateAllow {
+				mockSvc.EXPECT().TerminateWorkflowRun(mock.Anything, testNamespace, testRunName, "source-uid").
+					Return(run, nil)
+			}
+
+			svc := newAuthzService(t, mockSvc, mockPDP)
+			_, err := svc.TerminateWorkflowRun(ctxWithSubject(), testNamespace, testRunName, "source-uid")
+			if tt.updateAllow {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, services.ErrForbidden)
+			}
+		})
+	}
+}
+
 func TestGetWorkflowRunArtifacts_Authz(t *testing.T) {
 	run := newWorkflowRun(testRunName, testProjectName, testComponentName)
 
