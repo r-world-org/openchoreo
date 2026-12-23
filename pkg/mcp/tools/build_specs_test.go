@@ -58,6 +58,26 @@ func buildWorkflowRunSpecs() []toolTestSpec {
 			},
 		},
 		{
+			name:                "retry_workflow_run",
+			toolset:             "build",
+			descriptionKeywords: []string{"retry", "workflow", "run"},
+			descriptionMinLen:   10,
+			requiredParams:      []string{"namespace_name", "run_name", "source_uid", "new_run_name"},
+			testArgs: map[string]any{
+				"namespace_name": testNamespaceName,
+				"run_name":       testWorkflowRunName,
+				"source_uid":     "source-uid",
+				"new_run_name":   "new-run",
+			},
+			expectedMethod: "RetryWorkflowRun",
+			validateCall: func(t *testing.T, args []interface{}) {
+				if args[0] != testNamespaceName || args[1] != testWorkflowRunName ||
+					args[2] != "source-uid" || args[3] != "new-run" {
+					t.Errorf("Unexpected retry arguments: %v", args)
+				}
+			},
+		},
+		{
 			name:                "list_workflow_runs",
 			toolset:             "build",
 			descriptionKeywords: []string{"list", "workflow", "run"},

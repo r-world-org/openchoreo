@@ -316,6 +316,13 @@ func (m *MockCoreToolsetHandler) CreateWorkflowRun(
 	return `{"name":"workflow-run-1"}`, nil
 }
 
+func (m *MockCoreToolsetHandler) RetryWorkflowRun(
+	ctx context.Context, namespaceName, runName, sourceUID, newRunName string,
+) (any, error) {
+	m.recordCall("RetryWorkflowRun", namespaceName, runName, sourceUID, newRunName)
+	return `{"name":"workflow-run-retry"}`, nil
+}
+
 func (m *MockCoreToolsetHandler) ListWorkflowRuns(
 	ctx context.Context, namespaceName, projectName, componentName string,
 	opts ListOpts,

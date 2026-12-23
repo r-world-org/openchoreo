@@ -611,6 +611,35 @@ func (t *Toolsets) RegisterCreateWorkflowRun(s *mcp.Server, perms map[string]Too
 	})
 }
 
+func (t *Toolsets) RegisterRetryWorkflowRun(s *mcp.Server, perms map[string]ToolPermission) {
+	const name = "retry_workflow_run"
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionCreateWorkflowRun}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: name,
+		Description: "Retry a completed failed workflow run by creating a new native WorkflowRun " +
+			"with the same input spec. " +
+			"Requires read access to the source and create access to the exact workflow and namespace. " +
+			"Executes the whole workflow using its current definition; does not resume failed Argo nodes. " +
+			"Requires the source UID and a distinct target name; " +
+			"reusing the target name fails rather than creating another run.",
+		InputSchema: createSchema(map[string]any{
+			"namespace_name": defaultStringProperty(),
+			"run_name":       stringProperty("Name of the completed failed source WorkflowRun"),
+			"source_uid":     stringProperty("UID of the source WorkflowRun; verify with get_workflow_run"),
+			"new_run_name":   stringProperty("Unique target DNS label; reuse for the same retry request"),
+		}, []string{"namespace_name", "run_name", "source_uid", "new_run_name"}),
+	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
+		NamespaceName string `json:"namespace_name"`
+		RunName       string `json:"run_name"`
+		SourceUID     string `json:"source_uid"`
+		NewRunName    string `json:"new_run_name"`
+	}) (*mcp.CallToolResult, any, error) {
+		result, err := t.BuildToolset.RetryWorkflowRun(
+			ctx, args.NamespaceName, args.RunName, args.SourceUID, args.NewRunName)
+		return handleToolResult(result, err)
+	})
+}
+
 func (t *Toolsets) RegisterListWorkflowRuns(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "list_workflow_runs"
 	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewWorkflowRun}

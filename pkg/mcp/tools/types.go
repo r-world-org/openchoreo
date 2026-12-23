@@ -531,6 +531,7 @@ type BuildToolsetHandler interface {
 		ctx context.Context, namespaceName, workflowName, scope string,
 		parameters map[string]any,
 	) (any, error)
+	RetryWorkflowRun(ctx context.Context, namespaceName, runName, sourceUID, newRunName string) (any, error)
 	ListWorkflowRuns(
 		ctx context.Context, namespaceName, projectName, componentName string,
 		opts ListOpts,

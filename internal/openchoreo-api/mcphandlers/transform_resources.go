@@ -438,6 +438,7 @@ func workflowRunSummary(wr openchoreov1alpha1.WorkflowRun) map[string]any {
 
 func workflowRunDetail(wr *openchoreov1alpha1.WorkflowRun) map[string]any {
 	m := extractCommonMeta(wr)
+	setIfNotEmpty(m, "uid", string(wr.UID))
 	m["workflowName"] = wr.Spec.Workflow.Name
 	if wr.Spec.Workflow.Parameters != nil {
 		m["parameters"] = rawExtensionToAny(wr.Spec.Workflow.Parameters)
