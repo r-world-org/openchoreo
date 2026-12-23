@@ -714,7 +714,7 @@ func (t *Toolsets) RegisterGetWorkflowRunArtifacts(s *mcp.Server, perms map[stri
 	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewWorkflowRun}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
-		Description: "Get output artifact metadata reported by the native workflow run. " +
+		Description: "Get metadata for output artifacts reported by the native workflow run. " +
 			"Returns workflow and task output names and deletion flags, not artifact contents or storage credentials. " +
 			"Requires the live Argo Workflow and accessible node status; does not verify retained objects.",
 		InputSchema: createSchema(map[string]any{
