@@ -96,6 +96,9 @@ func (s *workflowServiceWithAuthz) UpdateWorkflow(ctx context.Context, namespace
 		ResourceType: resourceTypeWorkflow,
 		ResourceID:   wf.Name,
 		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+		Context: authz.Context{
+			Resource: authz.ResourceAttribute{Workflow: namespaceName + "/" + wf.Name},
+		},
 	}); err != nil {
 		return nil, err
 	}
