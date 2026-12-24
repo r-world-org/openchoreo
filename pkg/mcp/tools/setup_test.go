@@ -32,8 +32,9 @@ func setupTestServer(t *testing.T) (*mcp.ClientSession, *MockCoreToolsetHandler)
 		ProjectToolset:    mockHandler,
 		ComponentToolset:  mockHandler,
 		DeploymentToolset: mockHandler,
-		BuildToolset:      mockHandler,
-		PEToolset:         mockHandler,
+		BuildToolset:         mockHandler,
+		WorkflowAdminToolset: mockHandler,
+		PEToolset:            mockHandler,
 		ResourceToolset:   mockHandler,
 	}
 	clientSession := setupTestServerWithToolset(t, toolsets)
