@@ -86,14 +86,20 @@ func (o ListOpts) EffectiveLimit() int {
 	return o.Limit
 }
 
+type WorkflowAdminToolsetHandler interface {
+	// UpdateWorkflow exposes only namespace-scoped workflow updates to the build toolset.
+	UpdateWorkflow(ctx context.Context, namespaceName string, req *gen.UpdateWorkflowJSONRequestBody) (any, error)
+}
+
 type Toolsets struct {
-	NamespaceToolset  NamespaceToolsetHandler
-	ProjectToolset    ProjectToolsetHandler
-	ComponentToolset  ComponentToolsetHandler
-	DeploymentToolset DeploymentToolsetHandler
-	BuildToolset      BuildToolsetHandler
-	PEToolset         PEToolsetHandler
-	ResourceToolset   ResourceToolsetHandler
+	NamespaceToolset     NamespaceToolsetHandler
+	ProjectToolset       ProjectToolsetHandler
+	ComponentToolset     ComponentToolsetHandler
+	DeploymentToolset    DeploymentToolsetHandler
+	BuildToolset         BuildToolsetHandler
+	WorkflowAdminToolset WorkflowAdminToolsetHandler
+	PEToolset            PEToolsetHandler
+	ResourceToolset      ResourceToolsetHandler
 }
 
 // AllToolsetsHandler is satisfied by a single handler implementing every
@@ -150,6 +156,9 @@ func NewToolsets(handler AllToolsetsHandler, enabled map[ToolsetType]bool) *Tool
 	}
 	if enabled[ToolsetBuild] {
 		t.BuildToolset = handler
+		// Expose only the namespace-scoped workflow update capability alongside
+		// build tools; the broader PE toolset remains independently disabled.
+		t.WorkflowAdminToolset = handler
 	}
 	if enabled[ToolsetPE] {
 		t.PEToolset = handler
