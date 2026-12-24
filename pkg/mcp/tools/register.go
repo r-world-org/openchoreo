@@ -86,6 +86,7 @@ func (t *Toolsets) deploymentToolRegistrations() []RegisterFunc {
 // buildToolRegistrations returns the list of build toolset registration functions
 func (t *Toolsets) buildToolRegistrations() []RegisterFunc {
 	return []RegisterFunc{
+		t.RegisterBuildUpdateWorkflow,
 		t.RegisterTriggerWorkflowRun,
 		t.RegisterCreateWorkflowRun,
 		t.RegisterRetryWorkflowRun,
