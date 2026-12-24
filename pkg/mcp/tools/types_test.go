@@ -64,7 +64,7 @@ func TestNewToolsets(t *testing.T) {
 
 	t.Run("subset leaves the rest nil", func(t *testing.T) {
 		ts := NewToolsets(handler, map[ToolsetType]bool{ToolsetProject: true, ToolsetBuild: true})
-		if ts.ProjectToolset == nil || ts.BuildToolset == nil {
+		if ts.ProjectToolset == nil || ts.BuildToolset == nil || ts.WorkflowAdminToolset == nil {
 			t.Fatal("NewToolsets() left an enabled toolset nil")
 		}
 		if ts.NamespaceToolset != nil || ts.ComponentToolset != nil || ts.DeploymentToolset != nil ||
@@ -76,7 +76,7 @@ func TestNewToolsets(t *testing.T) {
 	t.Run("AllToolsetTypes backs every field", func(t *testing.T) {
 		ts := NewToolsets(handler, AllToolsetTypes())
 		if ts.NamespaceToolset == nil || ts.ProjectToolset == nil || ts.ComponentToolset == nil ||
-			ts.DeploymentToolset == nil || ts.BuildToolset == nil || ts.PEToolset == nil || ts.ResourceToolset == nil {
+			ts.DeploymentToolset == nil || ts.BuildToolset == nil || ts.WorkflowAdminToolset == nil || ts.PEToolset == nil || ts.ResourceToolset == nil {
 			t.Errorf("NewToolsets(AllToolsetTypes()) left a field nil: %+v", ts)
 		}
 	})
