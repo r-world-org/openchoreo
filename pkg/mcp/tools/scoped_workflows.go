@@ -114,7 +114,7 @@ func (t *Toolsets) RegisterBuildUpdateWorkflow(s *mcp.Server, perms map[string]T
 	}
 
 	const name = "update_workflow"
-	perms[name] = ToolPermission{Action: authzcore.ActionUpdateWorkflow}
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionUpdateWorkflow}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
 		Description: "Update an existing namespace-scoped workflow by replacing its full spec. " +
