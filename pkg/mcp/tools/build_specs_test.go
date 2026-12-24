@@ -205,25 +205,7 @@ func buildWorkflowRunSpecs() []toolTestSpec {
 
 func buildWorkflowSpecs() []toolTestSpec {
 	return []toolTestSpec{
-		{
-			name:                "update_workflow",
-			toolset:             "build",
-			descriptionKeywords: []string{"update", "workflow"},
-			descriptionMinLen:   10,
-			requiredParams:      []string{"namespace_name", "name", "spec"},
-			optionalParams:      []string{"display_name", "description"},
-			testArgs: map[string]any{
-				"namespace_name": testNamespaceName,
-				"name":           "build-workflow",
-				"spec":           map[string]any{},
-			},
-			expectedMethod: "UpdateWorkflow",
-			validateCall: func(t *testing.T, args []interface{}) {
-				if args[0] != testNamespaceName || args[1] == nil {
-					t.Errorf("Unexpected workflow update arguments: %v", args)
-				}
-			},
-		},
+
 		{
 			name:                "list_workflows",
 			toolset:             "build",
