@@ -76,7 +76,8 @@ func TestNewToolsets(t *testing.T) {
 	t.Run("AllToolsetTypes backs every field", func(t *testing.T) {
 		ts := NewToolsets(handler, AllToolsetTypes())
 		if ts.NamespaceToolset == nil || ts.ProjectToolset == nil || ts.ComponentToolset == nil ||
-			ts.DeploymentToolset == nil || ts.BuildToolset == nil || ts.WorkflowAdminToolset == nil || ts.PEToolset == nil || ts.ResourceToolset == nil {
+			ts.DeploymentToolset == nil || ts.BuildToolset == nil ||
+			ts.WorkflowAdminToolset == nil || ts.PEToolset == nil || ts.ResourceToolset == nil {
 			t.Errorf("NewToolsets(AllToolsetTypes()) left a field nil: %+v", ts)
 		}
 	})
