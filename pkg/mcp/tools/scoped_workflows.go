@@ -149,10 +149,13 @@ func (t *Toolsets) RegisterBuildUpdateWorkflow(s *mcp.Server, perms map[string]T
 			return handleToolResult(nil, err)
 		}
 		annotations := buildAnnotations(args.DisplayName, args.Description)
-		return handleToolResult(t.WorkflowAdminToolset.UpdateWorkflow(ctx, args.NamespaceName, &gen.UpdateWorkflowJSONRequestBody{
+		request := &gen.UpdateWorkflowJSONRequestBody{
 			Metadata: gen.ObjectMeta{Name: args.Name, Annotations: &annotations},
 			Spec:     spec,
-		}))
+		}
+		return handleToolResult(
+			t.WorkflowAdminToolset.UpdateWorkflow(ctx, args.NamespaceName, request),
+		)
 	})
 }
 
