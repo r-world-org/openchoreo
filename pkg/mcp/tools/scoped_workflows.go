@@ -5,6 +5,8 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -105,6 +107,58 @@ func (t *Toolsets) RegisterGetWorkflowCreationSchema(s *mcp.Server, perms map[st
 }
 
 //nolint:dupl // create/update register helpers share a near-identical shape per resource
+
+func (t *Toolsets) RegisterBuildUpdateWorkflow(s *mcp.Server, perms map[string]ToolPermission) {
+	if t.WorkflowAdminToolset == nil {
+		return
+	}
+
+	const name = "update_workflow"
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionUpdateWorkflow}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: name,
+		Description: "Update an existing namespace-scoped workflow by replacing its full spec. " +
+			"Use get_workflow first to read the current definition. Authorization is evaluated against " +
+			"the exact namespace and workflow name; cluster-scoped workflows are not supported by this tool.",
+		InputSchema: createSchema(map[string]any{
+			"namespace_name": scopedNamespaceProperty(),
+			"name":           stringProperty("Name of the workflow to update. Use list_workflows to discover valid names."),
+			"display_name":   stringProperty("Human-readable display name"),
+			"description":    stringProperty("Human-readable description"),
+			"spec": map[string]any{
+				"type":        "object",
+				"description": "Complete workflow spec to replace the existing spec. Use get_workflow to retrieve it first.",
+			},
+		}, []string{"namespace_name", "name", "spec"}),
+	}, func(ctx context.Context, req *mcp.CallToolRequest, raw json.RawMessage) (*mcp.CallToolResult, any, error) {
+		var args struct {
+			NamespaceName string         `json:"namespace_name"`
+			Name          string         `json:"name"`
+			DisplayName   string         `json:"display_name"`
+			Description   string         `json:"description"`
+			Spec          map[string]any `json:"spec"`
+		}
+		if err := unmarshalArgs(raw, &args); err != nil {
+			return handleToolResult(nil, err)
+		}
+		if args.NamespaceName == "" || args.Name == "" {
+			return handleToolResult(nil, fmt.Errorf("namespace_name and name are required"))
+		}
+		spec, err := buildSpec[gen.WorkflowSpec](args.Spec)
+		if err != nil {
+			return handleToolResult(nil, err)
+		}
+		annotations := buildAnnotations(args.DisplayName, args.Description)
+		request := &gen.UpdateWorkflowJSONRequestBody{
+			Metadata: gen.ObjectMeta{Name: args.Name, Annotations: &annotations},
+			Spec:     spec,
+		}
+		return handleToolResult(
+			t.WorkflowAdminToolset.UpdateWorkflow(ctx, args.NamespaceName, request),
+		)
+	})
+}
+
 func (t *Toolsets) RegisterPECreateWorkflow(s *mcp.Server, perms map[string]ToolPermission) {
 	registerScopedWriteTool(s, perms, "create_workflow", "workflow",
 		"Create a workflow. With scope=\"namespace\" (default) it is created in namespace_name; with "+

@@ -205,6 +205,7 @@ func buildWorkflowRunSpecs() []toolTestSpec {
 
 func buildWorkflowSpecs() []toolTestSpec {
 	return []toolTestSpec{
+
 		{
 			name:                "list_workflows",
 			toolset:             "build",
