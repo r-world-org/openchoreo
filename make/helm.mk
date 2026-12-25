@@ -96,22 +96,20 @@ helm-push.%: helm-package.% ## Push helm chart for the specified chart name.
     		exit 1; \
 	fi
 	$(eval CHART_NAME := $(word 1,$(subst ., ,$*)))
-	@# Retry only the OCI tag read-after-write failure, using the same packaged bytes.
-	@for attempt in 1 2 3; do \
-		if output=$(helm push "$(HELM_CHARTS_OUTPUT_DIR)/$(CHART_NAME)-$(HELM_CHART_VERSION).tgz" "$(HELM_OCI_REGISTRY)" 2>&1); then \
-			printf '%s\n' "$output"; \
+	@set -eu; \
+	output_file=$$(mktemp); \
+	trap 'rm -f "$$output_file"' EXIT; \
+	for attempt in 1 2 3; do \
+		if helm push "$(HELM_CHARTS_OUTPUT_DIR)/$(CHART_NAME)-$(HELM_CHART_VERSION).tgz" "$(HELM_OCI_REGISTRY)" >"$$output_file" 2>&1; then \
+			cat "$$output_file"; \
 			break; \
 		else \
-			status=$?; \
-			printf '%s\n' "$output" >&2; \
-			case "$output" in \
-				*'failed to perform "Tag" on destination:'*'not found'*) ;; \
-				*) exit $status ;; \
-			esac; \
-			if [ "$attempt" -eq 3 ]; then exit $status; fi; \
-			sleep $((attempt * 5)); \
+			status=$$?; \
+			cat "$$output_file" >&2; \
+			if ! grep -Fq 'failed to perform "Tag" on destination:' "$$output_file" || ! grep -Fq 'not found' "$$output_file"; then exit $$status; fi; \
+			if [ "$$attempt" -eq 3 ]; then exit $$status; fi; \
+			sleep $$((attempt * 5)); \
 		fi; \
 	done
-
 .PHONY: helm-push
 helm-push: $(addprefix helm-push., $(HELM_CHART_NAMES)) ## Push all helm charts.
