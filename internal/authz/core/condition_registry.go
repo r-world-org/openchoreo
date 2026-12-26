@@ -72,6 +72,7 @@ var conditionRegistry = map[string][]AttributeSpec{
 	ActionCreateResource:               {AttrResourceResourceType},
 	ActionUpdateResource:               {AttrResourceResourceType},
 	ActionDeleteResource:               {AttrResourceResourceType},
+	ActionViewWorkflow:                 {AttrResourceWorkflow},
 	ActionUpdateWorkflow:               {AttrResourceWorkflow},
 	ActionCreateWorkflowRun:            {AttrResourceWorkflow},
 	ActionViewWorkflowRun:              {AttrResourceWorkflow},

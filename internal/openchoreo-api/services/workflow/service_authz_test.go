@@ -52,3 +52,19 @@ func TestUpdateWorkflow_AuthzCheckIncludesExactWorkflow(t *testing.T) {
 		require.Equal(t, "r-engineering/r-native-ci-review", pdp.Captured[0].Context.Resource.Workflow)
 	})
 }
+
+
+func TestGetWorkflow_AuthzCheckIncludesExactWorkflow(t *testing.T) {
+	resource := &openchoreov1alpha1.Workflow{ObjectMeta: metav1.ObjectMeta{Name: "r-native-ci-review"}}
+	pdp := testutil.AllowPDP()
+	mockSvc := mocks.NewMockService(t)
+	mockSvc.On("GetWorkflow", mock.Anything, "r-engineering", "r-native-ci-review").Return(resource, nil)
+	svc := newWorkflowAuthzSvc(pdp, mockSvc)
+
+	result, err := svc.GetWorkflow(testutil.AuthzContext(), "r-engineering", "r-native-ci-review")
+	require.NoError(t, err)
+	require.Equal(t, resource, result)
+	require.Len(t, pdp.Captured, 1)
+	testutil.RequireEvalRequest(t, pdp.Captured[0], authzcore.ActionViewWorkflow, resourceTypeWorkflow, resource.Name, authzcore.ResourceHierarchy{Namespace: "r-engineering"})
+	require.Equal(t, "r-engineering/r-native-ci-review", pdp.Captured[0].Context.Resource.Workflow)
+}

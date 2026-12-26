@@ -46,6 +46,9 @@ func (s *workflowServiceWithAuthz) ListWorkflows(ctx context.Context, namespaceN
 				ResourceType: resourceTypeWorkflow,
 				ResourceID:   wf.Name,
 				Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+				Context: authz.Context{
+					Resource: authz.ResourceAttribute{Workflow: namespaceName + "/" + wf.Name},
+				},
 			}
 		},
 	)
@@ -57,6 +60,9 @@ func (s *workflowServiceWithAuthz) GetWorkflow(ctx context.Context, namespaceNam
 		ResourceType: resourceTypeWorkflow,
 		ResourceID:   workflowName,
 		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+		Context: authz.Context{
+			Resource: authz.ResourceAttribute{Workflow: namespaceName + "/" + workflowName},
+		},
 	}); err != nil {
 		return nil, err
 	}
@@ -69,6 +75,9 @@ func (s *workflowServiceWithAuthz) GetWorkflowSchema(ctx context.Context, namesp
 		ResourceType: resourceTypeWorkflow,
 		ResourceID:   workflowName,
 		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+		Context: authz.Context{
+			Resource: authz.ResourceAttribute{Workflow: namespaceName + "/" + workflowName},
+		},
 	}); err != nil {
 		return nil, err
 	}

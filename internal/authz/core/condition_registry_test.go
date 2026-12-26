@@ -81,6 +81,12 @@ func TestLookupConditions(t *testing.T) {
 		}
 	})
 
+	t.Run("workflow view action supports resource.workflow", func(t *testing.T) {
+		specs := LookupConditions(ActionViewWorkflow)
+		require.Len(t, specs, 1)
+		require.Equal(t, AttrResourceWorkflow.Key, specs[0].Key)
+	})
+
 	t.Run("workflow update action supports resource.workflow", func(t *testing.T) {
 		specs := LookupConditions(ActionUpdateWorkflow)
 		require.Len(t, specs, 1)
