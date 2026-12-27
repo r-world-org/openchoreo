@@ -58,9 +58,8 @@ func (s *auditLogsServiceWithAuthz) queryOwnAuditLogs(
 ) (*types.AuditLogsResponse, error) {
 	subject, ok := auth.GetSubjectContextFromContext(ctx)
 	if !ok || subject == nil || subject.Type != "user" ||
-		strings.TrimSpace(subject.ID) == "" || subject.ID == "<nil>" ||
-		strings.TrimSpace(subject.Issuer) == "" || subject.Issuer == "<nil>" ||
-		strings.TrimSpace(subject.SessionID) == "" || subject.SessionID == "<nil>" ||
+		!validAuditSubjectClaim(subject.ID) || !validAuditSubjectClaim(subject.Issuer) ||
+		!validAuditSubjectClaim(subject.SessionID) ||
 		req == nil {
 		return nil, observerAuthz.ErrAuthzForbidden
 	}
@@ -108,6 +107,10 @@ func (s *auditLogsServiceWithAuthz) queryOwnAuditLogs(
 		}
 	}
 	return resp, nil
+}
+
+func validAuditSubjectClaim(value string) bool {
+	return strings.TrimSpace(value) != "" && value != "<nil>"
 }
 
 func onlyOwnValue(values []string, own string) bool {
