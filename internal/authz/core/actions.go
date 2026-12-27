@@ -275,6 +275,8 @@ const (
 	// built from. The second enumerates actors, resource names and source addresses, so
 	// gating only the first would leave a read-around.
 	ActionViewAuditLogs = "auditlogs:view"
+	// ActionViewOwnAuditLogs permits only the authenticated user's current OAuth session.
+	ActionViewOwnAuditLogs = "auditlogs:view-own"
 
 	// Events actions
 	ActionViewEvents = "events:view"
@@ -589,6 +591,7 @@ var systemActions = []Action{
 	// Audit trail. Cluster-scoped: a query's tenancy filters are filters, not a
 	// scope, so nothing below the cluster can satisfy it.
 	{Name: ActionViewAuditLogs, LowestScope: ScopeCluster, IsInternal: false},
+	{Name: ActionViewOwnAuditLogs, LowestScope: ScopeCluster, IsInternal: false},
 }
 
 // AllActions returns all system-defined actions
