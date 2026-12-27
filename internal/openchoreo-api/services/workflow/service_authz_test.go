@@ -53,7 +53,6 @@ func TestUpdateWorkflow_AuthzCheckIncludesExactWorkflow(t *testing.T) {
 	})
 }
 
-
 func TestGetWorkflow_AuthzCheckIncludesExactWorkflow(t *testing.T) {
 	resource := &openchoreov1alpha1.Workflow{ObjectMeta: metav1.ObjectMeta{Name: "r-native-ci-review"}}
 	pdp := testutil.AllowPDP()
