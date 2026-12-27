@@ -9,6 +9,7 @@ const (
 	ActionViewLogs             Action = "logs:view"
 	ActionViewPlatformLogs     Action = "platformlogs:view"
 	ActionViewAuditLogs        Action = "auditlogs:view"
+	ActionViewOwnAuditLogs     Action = "auditlogs:view-own"
 	ActionViewEvents           Action = "events:view"
 	ActionViewTraces           Action = "traces:view"
 	ActionViewMetrics          Action = "metrics:view"

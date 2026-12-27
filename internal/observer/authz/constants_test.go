@@ -33,6 +33,8 @@ func TestActionConstantsMirrorCore(t *testing.T) {
 		"ActionUpdateIncidents":  {ActionUpdateIncidents, authzcore.ActionUpdateIncidents},
 		"ActionViewFinOps":       {ActionViewFinOps, authzcore.ActionViewFinOps},
 		"ActionViewPlatformLogs": {ActionViewPlatformLogs, authzcore.ActionViewPlatformLogs},
+		"ActionViewAuditLogs":    {ActionViewAuditLogs, authzcore.ActionViewAuditLogs},
+		"ActionViewOwnAuditLogs": {ActionViewOwnAuditLogs, authzcore.ActionViewOwnAuditLogs},
 	}
 
 	for name, pair := range mirrored {
@@ -58,7 +60,7 @@ func TestActionConstantsAreRegistered(t *testing.T) {
 	for _, action := range []Action{
 		ActionViewLogs, ActionViewEvents, ActionViewTraces, ActionViewMetrics,
 		ActionViewAlerts, ActionViewIncidents, ActionUpdateIncidents,
-		ActionViewFinOps, ActionViewPlatformLogs,
+		ActionViewFinOps, ActionViewPlatformLogs, ActionViewAuditLogs, ActionViewOwnAuditLogs,
 	} {
 		assert.True(t, registered[string(action)],
 			"%q is checked by the observer but not registered in internal/authz/core", action)

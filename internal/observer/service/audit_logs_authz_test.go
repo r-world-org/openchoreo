@@ -16,6 +16,7 @@ import (
 	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
 	"github.com/openchoreo/openchoreo/internal/observer/service/mocks"
 	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
 )
 
 func TestAuditLogsAuthz_NilPDP(t *testing.T) {
@@ -156,4 +157,122 @@ func TestAuditLogsAuthz_TenancyFilterDoesNotWidenScope(t *testing.T) {
 			assert.NotEqual(t, "payments", got.Resource.Hierarchy.Namespace)
 		})
 	}
+}
+
+func TestAuditLogsAuthz_OwnSession(t *testing.T) {
+	ctx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
+		ID: "stable-sub", ReadableID: "display-name", Type: "user", Issuer: "https://issuer.example", SessionID: "session-1",
+	})
+	inner := mocks.NewMockAuditLogsQuerier(t)
+	pdp := coremocks.NewMockPDP(t)
+	pdp.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authzcore.EvaluateRequest) bool {
+		return req.Action == authzcore.ActionViewAuditLogs && req.Resource.Hierarchy == (authzcore.ResourceHierarchy{})
+	})).Return(&authzcore.Decision{Decision: false}, nil).Once()
+	pdp.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authzcore.EvaluateRequest) bool {
+		return req.Action == authzcore.ActionViewOwnAuditLogs && req.Resource.Hierarchy == (authzcore.ResourceHierarchy{})
+	})).Return(&authzcore.Decision{Decision: true}, nil).Once()
+
+	req := auditLogsRequest()
+	req.Actor = types.AuditLogsActorFilter{}
+	req.Resource.Namespaces = []string{"payments"}
+	req.Results = []string{"success"}
+	expected := &types.AuditLogsResponse{Records: []types.AuditLogRecord{{
+		Actor: types.AuditLogActor{ID: "display-name", Type: "user", Issuer: "https://issuer.example", SessionID: "session-1"},
+	}}}
+	inner.EXPECT().QueryAuditLogs(mock.Anything, mock.MatchedBy(func(got *types.AuditLogsQueryRequest) bool {
+		return assert.ObjectsAreEqual([]string{"display-name"}, got.Actor.IDs) &&
+			assert.ObjectsAreEqual([]string{"user"}, got.Actor.Types) &&
+			assert.ObjectsAreEqual([]string{"https://issuer.example"}, got.Actor.Issuers) &&
+			assert.ObjectsAreEqual([]string{"session-1"}, got.Actor.SessionIDs) &&
+			assert.ObjectsAreEqual(req.Resource, got.Resource) &&
+			assert.ObjectsAreEqual(req.Results, got.Results)
+	})).Return(expected, nil).Once()
+	svc := NewAuditLogsServiceWithAuthz(inner, pdp, testLogger())
+
+	resp, err := svc.QueryAuditLogs(ctx, req)
+	require.NoError(t, err)
+	assert.Equal(t, expected, resp)
+	assert.Empty(t, req.Actor.IDs)
+	assert.Empty(t, req.Actor.SessionIDs)
+}
+
+func TestAuditLogsAuthz_OwnSessionRejectsMismatches(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		filter types.AuditLogsActorFilter
+	}{
+		{"other actor", types.AuditLogsActorFilter{IDs: []string{"other"}}},
+		{"mixed actors", types.AuditLogsActorFilter{IDs: []string{"display-name", "other"}}},
+		{"other issuer", types.AuditLogsActorFilter{Issuers: []string{"https://other.example"}}},
+		{"other session", types.AuditLogsActorFilter{SessionIDs: []string{"session-2"}}},
+		{"other type", types.AuditLogsActorFilter{Types: []string{"service_account"}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
+				ID: "stable-sub", ReadableID: "display-name", Type: "user", Issuer: "https://issuer.example", SessionID: "session-1",
+			})
+			inner := mocks.NewMockAuditLogsQuerier(t)
+			svc := NewAuditLogsServiceWithAuthz(inner, mockPDPDeny(t), testLogger())
+			req := auditLogsRequest()
+			req.Actor = tt.filter
+			_, err := svc.QueryAuditLogs(ctx, req)
+			require.ErrorIs(t, err, observerAuthz.ErrAuthzForbidden)
+			inner.AssertNotCalled(t, "QueryAuditLogs", mock.Anything, mock.Anything)
+		})
+	}
+}
+
+func TestAuditLogsAuthz_OwnSessionStillRequiresGrant(t *testing.T) {
+	ctx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
+		ID: "stable-sub", Type: "user", Issuer: "https://issuer.example", SessionID: "session-1",
+	})
+	inner := mocks.NewMockAuditLogsQuerier(t)
+	pdp := coremocks.NewMockPDP(t)
+	pdp.EXPECT().Evaluate(mock.Anything, mock.Anything).Return(&authzcore.Decision{Decision: false}, nil).Twice()
+	svc := NewAuditLogsServiceWithAuthz(inner, pdp, testLogger())
+	req := auditLogsRequest()
+	req.Actor = types.AuditLogsActorFilter{}
+	_, err := svc.QueryAuditLogs(ctx, req)
+	require.ErrorIs(t, err, observerAuthz.ErrAuthzForbidden)
+	inner.AssertNotCalled(t, "QueryAuditLogs", mock.Anything, mock.Anything)
+}
+
+func TestAuditLogsAuthz_OwnSessionRejectsForeignBackendRecord(t *testing.T) {
+	ctx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
+		ID: "stable-sub", Type: "user", Issuer: "https://issuer.example", SessionID: "session-1",
+	})
+	inner := mocks.NewMockAuditLogsQuerier(t)
+	pdp := coremocks.NewMockPDP(t)
+	pdp.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authzcore.EvaluateRequest) bool {
+		return req.Action == authzcore.ActionViewAuditLogs
+	})).Return(&authzcore.Decision{Decision: false}, nil).Once()
+	pdp.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authzcore.EvaluateRequest) bool {
+		return req.Action == authzcore.ActionViewOwnAuditLogs
+	})).Return(&authzcore.Decision{Decision: true}, nil).Once()
+	inner.EXPECT().QueryAuditLogs(mock.Anything, mock.Anything).Return(&types.AuditLogsResponse{
+		Records: []types.AuditLogRecord{{Actor: types.AuditLogActor{
+			ID: "stable-sub", Type: "user", Issuer: "https://issuer.example", SessionID: "foreign-session",
+		}}},
+	}, nil).Once()
+	svc := NewAuditLogsServiceWithAuthz(inner, pdp, testLogger())
+	req := auditLogsRequest()
+	req.Actor = types.AuditLogsActorFilter{}
+	resp, err := svc.QueryAuditLogs(ctx, req)
+	require.ErrorIs(t, err, observerAuthz.ErrAuthzForbidden)
+	assert.Nil(t, resp)
+}
+
+func TestAuditLogsAuthz_OwnSessionFilterValuesRemainGlobal(t *testing.T) {
+	ctx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
+		ID: "stable-sub", Type: "user", Issuer: "https://issuer.example", SessionID: "session-1",
+	})
+	inner := mocks.NewMockAuditLogsQuerier(t)
+	pdp := coremocks.NewMockPDP(t)
+	pdp.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authzcore.EvaluateRequest) bool {
+		return req.Action == authzcore.ActionViewAuditLogs
+	})).Return(&authzcore.Decision{Decision: false}, nil).Once()
+	svc := NewAuditLogsServiceWithAuthz(inner, pdp, testLogger())
+	_, err := svc.QueryAuditLogFilterValues(ctx, auditLogFilterValuesRequest())
+	require.ErrorIs(t, err, observerAuthz.ErrAuthzForbidden)
+	inner.AssertNotCalled(t, "QueryAuditLogFilterValues", mock.Anything, mock.Anything)
 }

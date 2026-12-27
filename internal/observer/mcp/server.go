@@ -567,8 +567,9 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 			"Filter semantics: values within one filter are OR-ed, separate filters are AND-ed, and an " +
 			"omitted filter constrains nothing - so actor_id ['alice','bob'] with result ['denied'] " +
 			"means (alice OR bob) AND denied. " +
-			"Requires the cluster-scoped 'auditlogs:view' permission, evaluated before any filter is " +
-			"read, so resource_namespace narrows the results but grants no access. Reading the trail " +
+			"Requires cluster-scoped 'auditlogs:view', or 'auditlogs:view-own' for the authenticated " +
+			"user's current OAuth session only. Self-service enforces actor identity and session " +
+			"filters on the server and rejects mismatches. Reading the trail " +
 			"is itself audited.",
 		InputSchema: createSchema(map[string]any{
 			"start_time": stringProperty(

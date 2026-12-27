@@ -539,6 +539,11 @@ paths:
                 message: "platform log filter values are not supported by this adapter"
 
   # Audit logs endpoint
+  # PLN-63: the query service also accepts auditlogs:view-own for a validated
+  # current OAuth user session, enforcing actor identity, issuer and sid in
+  # the server. Filter-value enumeration still requires auditlogs:view.
+  # The generated API description remains the existing global contract until
+  # the pinned OpenAPI generator can be run; no schema or route changes here.
   /api/v1alpha1/audit-logs/query:
     post:
       tags:
