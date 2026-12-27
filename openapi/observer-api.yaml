@@ -549,9 +549,12 @@ paths:
         was allowed. Served from the audit destination, which has its own retention
         independent of the log retention behind the other endpoints.
 
-        Requires `auditlogs:view`, evaluated at cluster scope. The trail discloses
-        activity across every team, so reading it is a privilege in its own right rather
-        than something a broad observability grant carries.
+        Requires `auditlogs:view`, evaluated at cluster scope, or `auditlogs:view-own`
+        for records of the authenticated user's current OAuth session only.
+        The self-service path requires a validated user subject, issuer and session ID;
+        the server enforces the actor identity and session filters and rejects mismatches.
+        The unrestricted trail discloses activity across every team, so reading it is a
+        privilege in its own right rather than something a broad observability grant carries.
 
         The tenancy fields in the body (`namespace`, `project`, `component`,
         `environment`) narrow the result set. **They do not widen authorization**: a
@@ -673,8 +676,8 @@ paths:
         `query.timelineInterval` are ignored — no records are returned and there is
         nothing to page.
 
-        Requires `auditlogs:view`, evaluated at cluster scope — the same permission as
-        the record query, because this discloses the same content. Enumerating every
+        Requires `auditlogs:view`, evaluated at cluster scope. The self-service
+        `auditlogs:view-own` permission does not permit filter-value enumeration. Enumerating every
         actor, resource name and source address in the trail is a disclosure of the
         trail even without the records attached, so a caller who cannot read the records
         cannot read this either. As on the record query, the tenancy filters in
