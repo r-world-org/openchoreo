@@ -4,6 +4,8 @@
 package jwt
 
 import (
+	"errors"
+	"slices"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -170,5 +172,41 @@ func TestDelegatedSessionRejectsUnverifiedResolver(t *testing.T) {
 	}
 	if got, err := resolver.ResolveUserType(signed); err == nil || got != nil {
 		t.Fatalf("unverified resolver must not qualify delegated session: %+v, %v", got, err)
+	}
+}
+
+func TestDelegatedSessionRedactedReasons(t *testing.T) {
+	resolver, err := NewResolver(sessionUserTypes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := sessionClaims()
+	delete(claims, "sid")
+	delete(claims, "aud")
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	token.Header["typ"] = delegatedAccessTokenType
+	signed, err := token.SignedString([]byte(testSecret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	verified, err := jwt.Parse(signed, func(_ *jwt.Token) (interface{}, error) {
+		return []byte(testSecret), nil
+	})
+	if err != nil || !verified.Valid {
+		t.Fatalf("verify token: %v", err)
+	}
+	verifiedClaims, ok := verified.Claims.(jwt.MapClaims)
+	if !ok {
+		t.Fatal("verified token has unexpected claim type")
+	}
+	got, err := resolver.resolveSubject(verified, verifiedClaims)
+	var rejection *delegatedSessionError
+	if got != nil || !errors.As(err, &rejection) {
+		t.Fatalf("expected delegated session rejection, got %v, %v", got, err)
+	}
+	if len(rejection.reasons) != 2 ||
+		!slices.Contains(rejection.reasons, "audience_mismatch") ||
+		!slices.Contains(rejection.reasons, "session_missing_or_invalid") {
+		t.Fatalf("unexpected redacted reasons: %v", rejection.reasons)
 	}
 }

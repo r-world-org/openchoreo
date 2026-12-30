@@ -185,6 +185,10 @@ func Middleware(config Config) func(http.Handler) http.Handler {
 			if config.Detector != nil {
 				subjectCtx, err := config.Detector.resolveSubject(token, claims)
 				if err != nil {
+					var sessionErr *delegatedSessionError
+					if errors.As(err, &sessionErr) {
+						config.Logger.Warn("Delegated session rejected", "reasons", sessionErr.reasons)
+					}
 					config.Logger.Debug("Failed to resolve subject context",
 						"error", err,
 						"path", r.URL.Path,
