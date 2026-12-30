@@ -98,3 +98,55 @@ auth:
 		t.Errorf("ReadableIDClaim = %q, want empty", got)
 	}
 }
+
+func TestDelegatedSessionConfigYAML(t *testing.T) {
+	const body = `
+type: user
+display_name: User
+priority: 1
+auth_mechanisms:
+  - type: jwt
+    entitlement:
+      claim: groups
+      display_name: Group
+    delegated_session:
+      issuer: https://issuer.example
+      client_id: observer-browser-client
+      audience: https://observer.example/mcp
+`
+	var cfg UserTypeConfig
+	if err := yaml.Unmarshal([]byte(body), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateConfig([]UserTypeConfig{cfg}); err != nil {
+		t.Fatal(err)
+	}
+	d := cfg.AuthMechanisms[0].DelegatedSession
+	if d == nil || d.Issuer != "https://issuer.example" || d.ClientID != "observer-browser-client" || d.Audience != "https://observer.example/mcp" {
+		t.Fatalf("unexpected delegated session configuration: %+v", d)
+	}
+	for _, field := range []string{"issuer", "client", "audience", "type", "mechanism"} {
+		t.Run(field, func(t *testing.T) {
+			bad := cfg
+			am := cfg.AuthMechanisms[0]
+			copySession := *d
+			am.DelegatedSession = &copySession
+			switch field {
+			case "issuer":
+				copySession.Issuer = ""
+			case "client":
+				copySession.ClientID = " "
+			case "audience":
+				copySession.Audience = ""
+			case "type":
+				bad.Type = "service_account"
+			case "mechanism":
+				am.Type = "api_key"
+			}
+			bad.AuthMechanisms = []AuthMechanismConfig{am}
+			if err := ValidateConfig([]UserTypeConfig{bad}); err == nil {
+				t.Fatal("invalid delegated session configuration accepted")
+			}
+		})
+	}
+}

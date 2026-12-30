@@ -6,6 +6,7 @@ package subject
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // UserTypeConfig represents configuration for a single user type
@@ -22,9 +23,37 @@ type UserTypeConfig struct {
 // only means something for a token-bearing mechanism; an api_key mechanism has
 // no claims to name.
 type AuthMechanismConfig struct {
-	Type            string            `yaml:"type" json:"type"`                         // Authentication mechanism type (e.g., "jwt", "oauth2", "api_key")
-	ReadableIDClaim string            `yaml:"readable_id_claim" json:"readableIdClaim"` // Claim carrying a human-readable identity, recorded as audit actor.id
-	Entitlement     EntitlementConfig `yaml:"entitlement" json:"entitlement"`           // Entitlement configuration for this mechanism
+	Type             string                  `yaml:"type" json:"type"`                         // Authentication mechanism type (e.g., "jwt", "oauth2", "api_key")
+	ReadableIDClaim  string                  `yaml:"readable_id_claim" json:"readableIdClaim"` // Claim carrying a human-readable identity, recorded as audit actor.id
+	Entitlement      EntitlementConfig       `yaml:"entitlement" json:"entitlement"`           // Entitlement configuration for this mechanism
+	DelegatedSession *DelegatedSessionConfig `yaml:"delegated_session,omitempty" json:"delegatedSession,omitempty"`
+}
+
+// DelegatedSessionConfig opts a user JWT mechanism into an exact browser-client
+// mapping. Only a verified authorization-code access token with this issuer,
+// client and resource audience and a real subject/session may use client_id
+// as its user entitlement. Other clients retain their configured detection.
+type DelegatedSessionConfig struct {
+	Issuer   string `yaml:"issuer" json:"issuer"`
+	ClientID string `yaml:"client_id" json:"clientId"`
+	Audience string `yaml:"audience" json:"audience"`
+}
+
+// ValidateDelegatedSession rejects ambiguous or empty opt-in configuration.
+func (am AuthMechanismConfig) ValidateDelegatedSession(userType string) error {
+	d := am.DelegatedSession
+	if d == nil {
+		return nil
+	}
+	if am.Type != "jwt" || userType != "user" {
+		return fmt.Errorf("delegated_session is only supported on a user JWT mechanism")
+	}
+	for _, value := range []string{d.Issuer, d.ClientID, d.Audience} {
+		if strings.TrimSpace(value) == "" || strings.TrimSpace(value) != value || value == "<nil>" {
+			return fmt.Errorf("delegated_session requires exact nonempty issuer, client_id and audience")
+		}
+	}
+	return nil
 }
 
 // EntitlementConfig defines how to extract entitlement claims from authentication tokens
@@ -73,6 +102,9 @@ func ValidateConfig(userTypes []UserTypeConfig) error {
 		// Validate each auth mechanism
 		authMechanismTypes := make(map[string]bool)
 		for j, am := range ut.AuthMechanisms {
+			if err := am.ValidateDelegatedSession(ut.Type); err != nil {
+				return err
+			}
 			// Validate mechanism type
 			if am.Type == "" {
 				return fmt.Errorf("user type %s has empty auth mechanism type at index %d", ut.Type, j)

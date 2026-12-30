@@ -1760,6 +1760,25 @@
                   "auth_mechanisms": {
                     "items": {
                       "properties": {
+                        "delegated_session": {
+                          "description": "Optional exact issuer, browser client ID and resource audience for verified authorization-code access tokens with a nonempty subject and session ID",
+                          "properties": {
+                            "audience": {
+                              "description": "Exact resource audience",
+                              "type": "string"
+                            },
+                            "client_id": {
+                              "description": "Exact delegated OAuth client ID",
+                              "type": "string"
+                            },
+                            "issuer": {
+                              "description": "Exact token issuer",
+                              "type": "string"
+                            }
+                          },
+                          "required": [],
+                          "type": "object"
+                        },
                         "entitlement": {
                           "properties": {
                             "claim": {
