@@ -14,6 +14,8 @@ import (
 	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/subject"
 )
 
+const delegatedAccessTokenType = "at+jwt"
+
 // Ensure Detector implements subject.Resolver interface at compile time
 var _ subject.Resolver = (*Resolver)(nil)
 
@@ -159,7 +161,7 @@ func resolveDelegatedSession(token *jwt.Token, claims jwt.MapClaims, mechanism *
 	exp, expErr := claims.GetExpirationTime()
 	_, hasActor := claims["act"]
 
-	if !token.Valid || (typ != "at+jwt" && typ != "application/at+jwt") ||
+	if !token.Valid || (typ != delegatedAccessTokenType && typ != "application/at+jwt") ||
 		clientID != d.ClientID || issuer != d.Issuer || grantType != "authorization_code" ||
 		audienceErr != nil || len(audience) != 1 || audience[0] != d.Audience ||
 		expErr != nil || exp == nil || hasActor ||

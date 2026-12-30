@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	sessionIssuer   = "https://issuer.example"
-	sessionClient   = "observer-browser-client"
-	sessionAudience = "https://observer.example/mcp"
+	sessionIssuer     = "https://issuer.example"
+	sessionClient     = "observer-browser-client"
+	sessionAudience   = "https://observer.example/mcp"
+	sessionAdminGroup = "admin"
 )
 
 func sessionUserTypes() []subject.UserTypeConfig {
@@ -66,8 +67,8 @@ func TestDelegatedSessionVerifiedMiddleware(t *testing.T) {
 		{name: "code access", wantType: "user", wantClaim: "client_id", wantValue: sessionClient},
 		{name: "media type access", typ: "application/at+jwt", wantType: "user", wantClaim: "client_id", wantValue: sessionClient},
 		{name: "array audience", edit: func(c jwt.MapClaims) { c["aud"] = []string{sessionAudience} }, wantType: "user", wantClaim: "client_id", wantValue: sessionClient},
-		{name: "groups cannot replace client entitlement", edit: func(c jwt.MapClaims) { c["groups"] = []string{"admin"} }, wantType: "user", wantClaim: "client_id", wantValue: sessionClient},
-		{name: "client credentials", edit: func(c jwt.MapClaims) { c["grant_type"] = "client_credentials"; c["groups"] = "admin" }},
+		{name: "groups cannot replace client entitlement", edit: func(c jwt.MapClaims) { c["groups"] = []string{sessionAdminGroup} }, wantType: "user", wantClaim: "client_id", wantValue: sessionClient},
+		{name: "client credentials", edit: func(c jwt.MapClaims) { c["grant_type"] = "client_credentials"; c["groups"] = sessionAdminGroup }},
 		{name: "token exchange", edit: func(c jwt.MapClaims) { c["grant_type"] = "urn:ietf:params:oauth:grant-type:token-exchange" }},
 		{name: "missing grant", edit: func(c jwt.MapClaims) { delete(c, "grant_type") }},
 		{name: "wrong grant type", edit: func(c jwt.MapClaims) { c["grant_type"] = []string{"authorization_code"} }},
@@ -109,7 +110,7 @@ func TestDelegatedSessionVerifiedMiddleware(t *testing.T) {
 			}
 			typ := tt.typ
 			if typ == "" {
-				typ = "at+jwt"
+				typ = delegatedAccessTokenType
 			}
 			token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 			token.Header["typ"] = typ
@@ -162,7 +163,7 @@ func TestDelegatedSessionRejectsUnverifiedResolver(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, sessionClaims())
-	token.Header["typ"] = "at+jwt"
+	token.Header["typ"] = delegatedAccessTokenType
 	signed, err := token.SignedString([]byte(testSecret))
 	if err != nil {
 		t.Fatal(err)
