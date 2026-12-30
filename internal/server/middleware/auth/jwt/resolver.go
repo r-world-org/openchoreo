@@ -161,12 +161,41 @@ func resolveDelegatedSession(token *jwt.Token, claims jwt.MapClaims, mechanism *
 	exp, expErr := claims.GetExpirationTime()
 	_, hasActor := claims["act"]
 
-	if !token.Valid || (typ != delegatedAccessTokenType && typ != "application/at+jwt") ||
-		clientID != d.ClientID || issuer != d.Issuer || grantType != "authorization_code" ||
-		audienceErr != nil || len(audience) != 1 || audience[0] != d.Audience ||
-		expErr != nil || exp == nil || hasActor ||
-		!validDelegatedIdentity(sub) || sub == clientID || !validDelegatedIdentity(sid) {
-		return nil, fmt.Errorf("configured delegated session does not meet the authenticated access token contract")
+	// Collect only fixed reason labels. Never include claim values, JWTs or
+	// session identifiers in errors or production diagnostics.
+	var reasons []string
+	if !token.Valid {
+		reasons = append(reasons, "token_unverified")
+	}
+	if typ != delegatedAccessTokenType && typ != "application/at+jwt" {
+		reasons = append(reasons, "not_access_token_type")
+	}
+	if clientID != d.ClientID {
+		reasons = append(reasons, "client_mismatch")
+	}
+	if issuer != d.Issuer {
+		reasons = append(reasons, "issuer_mismatch")
+	}
+	if grantType != "authorization_code" {
+		reasons = append(reasons, "not_authorization_code_grant")
+	}
+	if audienceErr != nil || len(audience) != 1 || audience[0] != d.Audience {
+		reasons = append(reasons, "audience_mismatch")
+	}
+	if expErr != nil || exp == nil {
+		reasons = append(reasons, "expiration_missing_or_invalid")
+	}
+	if hasActor {
+		reasons = append(reasons, "actor_claim_present")
+	}
+	if !validDelegatedIdentity(sub) || sub == clientID {
+		reasons = append(reasons, "subject_missing_or_invalid")
+	}
+	if !validDelegatedIdentity(sid) {
+		reasons = append(reasons, "session_missing_or_invalid")
+	}
+	if len(reasons) != 0 {
+		return nil, &delegatedSessionError{reasons: reasons}
 	}
 
 	var readableID string
@@ -182,6 +211,14 @@ func resolveDelegatedSession(token *jwt.Token, claims jwt.MapClaims, mechanism *
 		EntitlementClaim:  "client_id",
 		EntitlementValues: []string{clientID},
 	}, nil
+}
+
+type delegatedSessionError struct {
+	reasons []string
+}
+
+func (e *delegatedSessionError) Error() string {
+	return "configured delegated session does not meet the authenticated access token contract"
 }
 
 func validDelegatedIdentity(value string) bool {
