@@ -5,6 +5,8 @@ package jwt
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
 
@@ -17,7 +19,8 @@ var _ subject.Resolver = (*Resolver)(nil)
 
 // Resolver implements subject resolution specifically for JWT tokens
 type Resolver struct {
-	userTypes []subject.UserTypeConfig
+	userTypes        []subject.UserTypeConfig
+	delegatedSession *subject.AuthMechanismConfig
 }
 
 // NewResolver creates a new JWT-specific user type resolver.
@@ -29,12 +32,22 @@ func NewResolver(userTypes []subject.UserTypeConfig) (*Resolver, error) {
 
 	// Filter to only user types that have JWT auth mechanism configured
 	var jwtUserTypes []subject.UserTypeConfig
+	var delegatedSession *subject.AuthMechanismConfig
 	for _, ut := range userTypes {
 		hasJWT := false
 		for _, am := range ut.AuthMechanisms {
+			if err := am.ValidateDelegatedSession(ut.Type); err != nil {
+				return nil, err
+			}
+			if am.DelegatedSession != nil {
+				if delegatedSession != nil {
+					return nil, fmt.Errorf("only one delegated_session mechanism may be configured")
+				}
+				mechanism := am
+				delegatedSession = &mechanism
+			}
 			if am.Type == "jwt" {
 				hasJWT = true
-				break
 			}
 		}
 		if hasJWT {
@@ -51,7 +64,8 @@ func NewResolver(userTypes []subject.UserTypeConfig) (*Resolver, error) {
 	subject.SortByPriority(jwtUserTypes)
 
 	return &Resolver{
-		userTypes: jwtUserTypes,
+		userTypes:        jwtUserTypes,
+		delegatedSession: delegatedSession,
 	}, nil
 }
 
@@ -67,6 +81,21 @@ func (d *Resolver) ResolveUserType(jwtToken string) (*auth.SubjectContext, error
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
 		return nil, fmt.Errorf("failed to parse JWT claims")
+	}
+
+	return d.resolveSubject(token, claims)
+}
+
+// resolveSubject is called with the verified token by the JWT middleware.
+// The legacy unverified resolver entry point cannot qualify a delegated session.
+func (d *Resolver) resolveSubject(token *jwt.Token, claims jwt.MapClaims) (*auth.SubjectContext, error) {
+	if mechanism := d.delegatedSession; mechanism != nil {
+		// Reserve this exact client for the delegated-session rule, before the
+		// group/client entitlement fallback. Mixed or invalid tokens must not
+		// fall through to a different subject classification for this client.
+		if slices.Contains(extractEntitlements(claims["client_id"]), mechanism.DelegatedSession.ClientID) {
+			return resolveDelegatedSession(token, claims, mechanism)
+		}
 	}
 
 	// Try each user type in priority order
@@ -113,6 +142,48 @@ func (d *Resolver) ResolveUserType(jwtToken string) (*auth.SubjectContext, error
 	}
 
 	return nil, fmt.Errorf("no valid user type detected from JWT token")
+}
+
+// resolveDelegatedSession accepts only issuer-authenticated, audience-bound
+// authorization-code access tokens. The issuer must own the grant_type, client_id,
+// and sid claims; they are not supplied by the caller or any entitlement group.
+func resolveDelegatedSession(token *jwt.Token, claims jwt.MapClaims, mechanism *subject.AuthMechanismConfig) (*auth.SubjectContext, error) {
+	d := mechanism.DelegatedSession
+	typ, _ := token.Header["typ"].(string)
+	clientID, _ := claims["client_id"].(string)
+	issuer, _ := claims["iss"].(string)
+	sub, _ := claims["sub"].(string)
+	sid, _ := claims["sid"].(string)
+	grantType, _ := claims["grant_type"].(string)
+	audience, audienceErr := claims.GetAudience()
+	exp, expErr := claims.GetExpirationTime()
+	_, hasActor := claims["act"]
+
+	if !token.Valid || (typ != "at+jwt" && typ != "application/at+jwt") ||
+		clientID != d.ClientID || issuer != d.Issuer || grantType != "authorization_code" ||
+		audienceErr != nil || len(audience) != 1 || audience[0] != d.Audience ||
+		expErr != nil || exp == nil || hasActor ||
+		!validDelegatedIdentity(sub) || sub == clientID || !validDelegatedIdentity(sid) {
+		return nil, fmt.Errorf("configured delegated session does not meet the authenticated access token contract")
+	}
+
+	var readableID string
+	if mechanism.ReadableIDClaim != "" {
+		readableID, _ = claims[mechanism.ReadableIDClaim].(string)
+	}
+	return &auth.SubjectContext{
+		ID:                sub,
+		ReadableID:        readableID,
+		Issuer:            issuer,
+		SessionID:         sid,
+		Type:              "user",
+		EntitlementClaim:  "client_id",
+		EntitlementValues: []string{clientID},
+	}, nil
+}
+
+func validDelegatedIdentity(value string) bool {
+	return value != "" && value != "<nil>" && strings.TrimSpace(value) == value
 }
 
 // detectUserTypeFromClaims checks if JWT claims match a specific entitlement configuration

@@ -493,6 +493,19 @@ observer:
     #           readable_id_claim:
     #             type: string
     #             description: JWT claim carrying a human-readable identity, recorded as an audit event's actor.id. Falls back to audit.actor.idClaim, then sub, when unset or absent from the token
+    #           delegated_session:
+    #             type: object
+    #             description: Optional exact issuer, browser client ID and resource audience for verified authorization-code access tokens with a nonempty subject and session ID
+    #             properties:
+    #               issuer:
+    #                 type: string
+    #                 description: Exact token issuer
+    #               client_id:
+    #                 type: string
+    #                 description: Exact delegated OAuth client ID
+    #               audience:
+    #                 type: string
+    #                 description: Exact resource audience
     #           entitlement:
     #             type: object
     #             properties:

@@ -183,7 +183,7 @@ func Middleware(config Config) func(http.Handler) http.Handler {
 
 			// Resolve SubjectContext if detector is provided
 			if config.Detector != nil {
-				subjectCtx, err := config.Detector.ResolveUserType(tokenString)
+				subjectCtx, err := config.Detector.resolveSubject(token, claims)
 				if err != nil {
 					config.Logger.Debug("Failed to resolve subject context",
 						"error", err,
