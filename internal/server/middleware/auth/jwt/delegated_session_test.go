@@ -5,9 +5,9 @@ package jwt
 
 import (
 	"errors"
-	"slices"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
