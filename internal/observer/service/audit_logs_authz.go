@@ -57,23 +57,37 @@ func (s *auditLogsServiceWithAuthz) queryOwnAuditLogs(
 	req *types.AuditLogsQueryRequest,
 ) (*types.AuditLogsResponse, error) {
 	subject, ok := auth.GetSubjectContextFromContext(ctx)
-	if !ok || subject == nil || subject.Type != "user" ||
-		!validAuditSubjectClaim(subject.ID) || !validAuditSubjectClaim(subject.Issuer) ||
-		!validAuditSubjectClaim(subject.SessionID) ||
-		req == nil {
-		return nil, observerAuthz.ErrAuthzForbidden
+	if !ok || subject == nil {
+		return nil, s.denyOwnAudit("subject_context_missing")
+	}
+	if subject.Type != "user" {
+		return nil, s.denyOwnAudit("subject_not_human", "subject_type", subject.Type)
+	}
+	if !validAuditSubjectClaim(subject.ID) || !validAuditSubjectClaim(subject.Issuer) ||
+		!validAuditSubjectClaim(subject.SessionID) {
+		return nil, s.denyOwnAudit(
+			"required_subject_claim_missing",
+			"has_sub", validAuditSubjectClaim(subject.ID),
+			"has_issuer", validAuditSubjectClaim(subject.Issuer),
+			"has_sid", validAuditSubjectClaim(subject.SessionID),
+		)
+	}
+	if req == nil {
+		return nil, s.denyOwnAudit("query_request_missing")
 	}
 
 	// Match the native audit emitter's identity representation. ReadableID
 	// is not an authorization identity; it is only a further filter within
 	// the issuer and session bound to the authenticated SubjectContext.
 	actor := audit.ExtractActor(ctx, audit.DefaultActorIDClaim)
-	if actor.ID == "unknown" || actor.ID == "" ||
-		!onlyOwnValue(req.Actor.IDs, actor.ID) ||
+	if actor.ID == "unknown" || actor.ID == "" {
+		return nil, s.denyOwnAudit("audit_actor_id_missing")
+	}
+	if !onlyOwnValue(req.Actor.IDs, actor.ID) ||
 		!onlyOwnValue(req.Actor.Types, subject.Type) ||
 		!onlyOwnValue(req.Actor.Issuers, subject.Issuer) ||
 		!onlyOwnValue(req.Actor.SessionIDs, subject.SessionID) {
-		return nil, observerAuthz.ErrAuthzForbidden
+		return nil, s.denyOwnAudit("caller_identity_filter_mismatch")
 	}
 
 	if err := observerAuthz.CheckAuthorization(
@@ -82,6 +96,9 @@ func (s *auditLogsServiceWithAuthz) queryOwnAuditLogs(
 		observerAuthz.ResourceTypeAudit, "", authzcore.ResourceHierarchy{},
 		authzcore.Context{},
 	); err != nil {
+		if errors.Is(err, observerAuthz.ErrAuthzForbidden) {
+			return nil, s.denyOwnAudit("own_audit_action_not_granted")
+		}
 		return nil, err
 	}
 
@@ -98,15 +115,25 @@ func (s *auditLogsServiceWithAuthz) queryOwnAuditLogs(
 	}
 	// Fail closed if a backend violates the mandatory exact-match contract.
 	if resp == nil {
-		return nil, observerAuthz.ErrAuthzForbidden
+		return nil, s.denyOwnAudit("audit_backend_returned_nil")
 	}
 	for _, record := range resp.Records {
 		if record.Actor.ID != actor.ID || record.Actor.Type != subject.Type ||
 			record.Actor.Issuer != subject.Issuer || record.Actor.SessionID != subject.SessionID {
-			return nil, observerAuthz.ErrAuthzForbidden
+			return nil, s.denyOwnAudit("audit_backend_record_outside_session")
 		}
 	}
 	return resp, nil
+}
+
+func (s *auditLogsServiceWithAuthz) denyOwnAudit(reason string, attrs ...any) error {
+	if s.logger != nil {
+		fields := make([]any, 0, len(attrs)+2)
+		fields = append(fields, "reason", reason)
+		fields = append(fields, attrs...)
+		s.logger.Warn("Own-session audit query denied", fields...)
+	}
+	return observerAuthz.ErrAuthzForbidden
 }
 
 func validAuditSubjectClaim(value string) bool {
